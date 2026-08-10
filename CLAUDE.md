@@ -17,6 +17,10 @@ Ler antes de escrever qualquer linha. Em conflito entre eles, `PADROES_NEXTJS.md
 
 Este arquivo é um resumo operacional. Não duplica o modelo de dados nem as políticas de RLS. Para detalhe, ir ao doc.
 
+## Precedência de regras
+
+Em conflito entre uma regra global do usuário, fora deste repositório, como as de `~/.claude/rules/`, e os docs do projeto em `docs/`, os docs do projeto vencem. O Layso tem stack e design definidos em doc próprio. Antes de aplicar qualquer regra externa que toque no que os docs definem, sinalizar o conflito e confirmar. Regra externa vale no contexto dela, não como padrão do projeto.
+
 ## Stack
 
 Next.js 15 com App Router, React, TypeScript, Tailwind, shadcn/ui sobre Radix, `@supabase/ssr`, React Query, Zod. Monorepo com pnpm workspaces e Turborepo. Hospedagem na Vercel. Site público por contratante: motor ZBH, serviço separado. Detalhe em `docs/PADROES_NEXTJS.md` seção 2.

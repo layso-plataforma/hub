@@ -1,0 +1,10 @@
+# next
+/.next/
+/out/
+
+# build
+/build
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts

@@ -21,6 +21,15 @@ Este arquivo é um resumo operacional. Não duplica o modelo de dados nem as pol
 
 Em conflito entre uma regra global do usuário, fora deste repositório, como as de `~/.claude/rules/`, e os docs do projeto em `docs/`, os docs do projeto vencem. O Layso tem stack e design definidos em doc próprio. Antes de aplicar qualquer regra externa que toque no que os docs definem, sinalizar o conflito e confirmar. Regra externa vale no contexto dela, não como padrão do projeto.
 
+### Conflitos conhecidos com regras globais
+
+Resolvidos a favor dos docs do Layso. Não reaplicar as versões globais:
+
+1. `bsoft/estilo-pt.md` diz PT-PT. Layso é PT-BR.
+2. `bsoft/migracoes-aditivas.md` cita Prisma, `tenantId` e `status` como String. Layso usa Supabase puro, `organizacao_id`, snake_case e enums em `app`. A regra global inteira não se aplica.
+3. `bsoft/transcricao-literal.md`, regra de Inputs. Layso usa shadcn canônico.
+4. `ecc/common/testing.md`, TDD e 80% de cobertura. Não se aplica à Fase 0. Reavaliar na Fase 1.
+
 ## Stack
 
 Next.js 15 com App Router, React, TypeScript, Tailwind, shadcn/ui sobre Radix, `@supabase/ssr`, React Query, Zod. Monorepo com pnpm workspaces e Turborepo. Hospedagem na Vercel. Site público por contratante: motor ZBH, serviço separado. Detalhe em `docs/PADROES_NEXTJS.md` seção 2.

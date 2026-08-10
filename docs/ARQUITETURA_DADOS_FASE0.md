@@ -2,7 +2,7 @@
 
 **Versão:** 1.0
 **Escopo:** núcleo, avaliação técnica e vistoria. Nada da Fase 3 em diante.
-**Saída:** 12 migrations, 39 tabelas, RLS forçada em todas.
+**Saída:** 13 migrations, 40 tabelas, RLS forçada em todas.
 
 ---
 
@@ -175,6 +175,7 @@ Sem polimorfismo. Nada de `entidade_tipo` mais `entidade_id`. São colunas de FK
 0010_eventos_auditoria.sql       timeline, auditoria, notificacoes
 0011_billing_ia.sql              planos, assinaturas, modulos, cota de IA
 0012_storage_seeds.sql           buckets, permissoes, papeis, soft delete
+0013_auth_hook_org_ativa.sql     hook de access token, org ativa e staff no JWT
 ```
 
 Aplicar com `supabase db push`. Sintaxe validada com o parser oficial do Postgres.

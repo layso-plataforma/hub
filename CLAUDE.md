@@ -1,0 +1,87 @@
+# Layso
+
+Plataforma de gestão imobiliária multi-tenant. Codinome interno: Layso. Estrutura nova, do zero. Os sistemas de origem (AvalieGO, app de vistoria, ZBH) entram como módulos. Nunca o inverso.
+
+## Fase atual
+
+Fase 0. Fundação. Critério de aceite: login, organização, membro e imóvel funcionando ponta a ponta, com RLS provada por teste. O teste é `supabase/tests/rls_fase0.sql`, oito casos, todos verdes.
+
+## Documentos, fonte da verdade
+
+Ler antes de escrever qualquer linha. Em conflito entre eles, `PADROES_NEXTJS.md` vence.
+
+- `docs/CONTEXTO_MESTRE_plataforma.md`: visão, roadmap, o que migra e como.
+- `docs/ARQUITETURA_DADOS_FASE0.md`: modelo de dados, RLS, convenções. 13 migrations, 40 tabelas.
+- `docs/PADROES_NEXTJS.md`: decisões de Next.js. Precede o Contexto Mestre.
+- `docs/PROMPT_CLAUDE_CODE_FASE0.md`: roteiro de execução da Fase 0.
+
+Este arquivo é um resumo operacional. Não duplica o modelo de dados nem as políticas de RLS. Para detalhe, ir ao doc.
+
+## Stack
+
+Next.js 15 com App Router, React, TypeScript, Tailwind, shadcn/ui sobre Radix, `@supabase/ssr`, React Query, Zod. Monorepo com pnpm workspaces e Turborepo. Hospedagem na Vercel. Site público por contratante: motor ZBH, serviço separado. Detalhe em `docs/PADROES_NEXTJS.md` seção 2.
+
+## Estrutura
+
+- `apps/`: `web` (Next.js, app logado), `mobile` (campo, Fase 2).
+- `packages/`: `core-auth`, `core-billing`, `core-docs`, `core-ai`, `core-fin`, `core-ui`.
+- `modules/`: `avaliacao`, `vistoria`, `imoveis`, `crm`, `locacao`, `financeiro`, `fiscal`, `documentos`, `portais`, `manutencao`, `captacao`, `sitebuilder`.
+- `supabase/`: `migrations`, `tests`. `docs/`: contexto, arquitetura, padrões, prompts.
+
+Árvore completa em `docs/PADROES_NEXTJS.md` seção 3.
+
+## Regras não negociáveis
+
+1. Não alterar `supabase/migrations` sem avisar e justificar. Foram fechadas em conversa de arquitetura.
+2. Nenhuma credencial em arquivo versionado. `service_role` nunca com prefixo `NEXT_PUBLIC_`.
+3. Stack fixa, acima. pnpm workspaces com Turborepo.
+4. Três clientes Supabase distintos: browser, server e middleware. Nunca um só.
+5. `'use client'` na folha, nunca no layout.
+6. Dado de tenant nunca cacheado.
+7. Termo proibido. A palavra antiga de quatro letras iniciada por P para o laudo de avaliação. Proibida em código, tabela, rótulo e documento. Usar "avaliação técnica de imóveis".
+8. Parar ao fim de cada etapa e mostrar o resultado antes de seguir.
+
+## Padrões Next.js
+
+- Três clientes Supabase: browser em `core-auth/client.ts`, server em `core-auth/server.ts`, middleware em `core-auth/middleware.ts`. Todos usam a anon key e respeitam RLS.
+- `service_role` só em Route Handler, e só quando a operação exige ignorar RLS de propósito. Valida permissão antes com `app.tem_permissao`.
+- `'use client'` só na folha. Provider que precisa ser client, como o do React Query, vira componente próprio, importado no layout de servidor.
+- Dado de tenant nunca cacheado. Server Component que lê dado de tenant roda dinâmico. Cache estático só para conteúdo público sem sessão.
+- Libs client-only (`fabric`, `leaflet`, `html2canvas`, `jspdf`, `docx`, `xlsx`, `browser-image-compression`, `recharts`) sempre via `dynamic(() => import('./X'), { ssr: false })`.
+
+## Sessão e organização ativa
+
+Troca de organização, nesta ordem:
+
+1. Usuário escolhe a organização.
+2. `app.definir_org_ativa(uuid)`. A função valida o vínculo.
+3. `supabase.auth.refreshSession()`. O token novo carrega o claim.
+4. Invalidar o cache do React Query. Dado do tenant anterior não pode sobreviver à troca.
+
+O passo 4 é o que costuma ser esquecido e gera vazamento entre tenants. O claim `organizacao_ativa` vem do hook `custom_access_token_hook`. Habilitar o hook no painel é responsabilidade do dono do projeto. O middleware só faz refresh de sessão e redirect. Não autoriza. Autorização é RLS no banco.
+
+## Banco
+
+13 migrations, 40 tabelas, RLS forçada em todas. Schema aplicado manualmente no painel do Supabase. Não reaplicar. Não rodar `db push`. Verificar `supabase_migrations.schema_migrations` antes de tudo. Se vazio, `supabase migration repair --status applied`. Modelo e políticas em `docs/ARQUITETURA_DADOS_FASE0.md`.
+
+Guardas que afetam qualquer código:
+
+- RLS por tenant. Leitura por `app.pertence(organizacao_id)`, escrita sensível por `app.tem_permissao`.
+- Soft delete. `excluido_em` nulo é ativo. Delete físico bloqueado. Exclusão só por `app.excluir(tabela, id)`.
+- Imóvel é entidade central. Avaliação, vistoria, contrato, anúncio e site apontam para ele.
+
+## Segredos
+
+Nunca versionar. `.env` fica no gitignore. `.env.example` só com placeholders vazios. `service_role` nunca com prefixo `NEXT_PUBLIC_`. Chaves de IA e de gateway ficam no Supabase Vault, referenciadas por `referencia_segredo`, nunca em coluna nem em env do app. Segredo exposto por engano: rotacionar de imediato, não basta reverter.
+
+## Idioma e estilo
+
+PT-BR. Sem emoji, sem travessão, frases curtas, técnico e direto.
+
+## Comandos
+
+A preencher conforme as etapas avançam.
+
+- `corepack enable pnpm` para habilitar o pnpm (Etapa 1).
+- `pnpm dev`, `pnpm build`, `pnpm lint` após a Etapa 1.
+- `supabase migration list`, `supabase migration repair --status applied` na Etapa 3. Nunca `db push`.

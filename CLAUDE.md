@@ -51,14 +51,17 @@ Next.js 15 com App Router, React, TypeScript, Tailwind, shadcn/ui sobre Radix, `
 
 ## Sessão e organização ativa
 
-Troca de organização, nesta ordem:
+Troca de organização, nesta ordem. Se o passo 2 falhar, abortar. Não seguir para o refresh nem para a limpeza. Meia troca é pior que nenhuma.
 
 1. Usuário escolhe a organização.
-2. `app.definir_org_ativa(uuid)`. A função valida o vínculo.
+2. `app.definir_org_ativa(uuid)`. A função valida o vínculo. Falha aqui aborta os passos seguintes.
 3. `supabase.auth.refreshSession()`. O token novo carrega o claim.
-4. Invalidar o cache do React Query. Dado do tenant anterior não pode sobreviver à troca.
+4. `queryClient.clear()`. Descarta o cache client. Dado do tenant anterior não pode sobreviver à troca.
+5. `router.refresh()`. Descarta o cache RSC. O React Query só limpa o cache client. Dado de tenant lido em Server Component vem no payload RSC, cache separado, e precisa deste passo.
 
-O passo 4 é o que costuma ser esquecido e gera vazamento entre tenants. O claim `organizacao_ativa` vem do hook `custom_access_token_hook`. Habilitar o hook no painel é responsabilidade do dono do projeto. O middleware só faz refresh de sessão e redirect. Não autoriza. Autorização é RLS no banco.
+Os passos 4 e 5 são os esquecidos e geram vazamento entre tenants. O claim `organizacao_ativa` vem do hook `custom_access_token_hook`. Habilitar o hook no painel é responsabilidade do dono do projeto.
+
+Middleware: só faz refresh de sessão e redirect por presença de sessão. Não autoriza. Usa `getUser()`, nunca `getSession()`. `getSession()` lê o cookie sem validar a assinatura no servidor. Autorização é RLS no banco.
 
 ## Banco
 

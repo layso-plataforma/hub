@@ -1,0 +1,49 @@
+# Dependencias
+node_modules/
+.pnp/
+.pnp.js
+
+# Build
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+
+# Ambiente. NUNCA versionar credencial.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Supabase
+.branches/
+.temp/
+supabase/.env
+
+# Logs e residuo de build
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lint.json
+lint_output.json
+build_log.txt
+install_log.txt
+
+# Editor e sistema
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Testes
+coverage/
+playwright-report/
+test-results/
+
+# Codigo dos sistemas de origem. Referencia, nunca versionado.
+_referencia/

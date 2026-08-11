@@ -32,49 +32,48 @@ Resolvidos a favor dos docs do Layso. Não reaplicar as versões globais:
 
 ## Stack
 
-Stack em migração para Vite SPA, decisão em `docs/PADROES_VITE_SPA.md`, é a Parte 2. Código atual ainda em Next.js 15 com App Router e `@supabase/ssr`, até a migração concluir. Fixos nos dois: React, TypeScript, Tailwind v4, shadcn/ui sobre Radix, React Query, Zod, monorepo pnpm com Turborepo, hospedagem Vercel. Backend próprio em `apps/api` com Hono. Site público por contratante: motor ZBH, serviço separado. Detalhe em `docs/PADROES_VITE_SPA.md` seção 2.
+Vite, React, TypeScript, Tailwind v4, shadcn/ui sobre Radix, React Router, `@supabase/supabase-js`, React Query, Zod. Backend próprio em `apps/api` com Hono, Vercel Functions em `gru1`. Monorepo com pnpm workspaces e Turborepo. Hospedagem na Vercel. Site público por contratante: motor ZBH, serviço separado. Detalhe em `docs/PADROES_VITE_SPA.md`. A migração de Next para Vite é a Parte 2, em execução.
 
 ## Estrutura
 
-- `apps/`: `web` (Next.js, app logado), `mobile` (campo, Fase 2).
+- `apps/`: `web` (Vite SPA, app logado), `api` (Hono, Vercel Functions em gru1), `mobile` (campo, Fase 2).
 - `packages/`: `core-auth`, `core-billing`, `core-docs`, `core-ai`, `core-fin`, `core-ui`.
 - `modules/`: `avaliacao`, `vistoria`, `imoveis`, `crm`, `locacao`, `financeiro`, `fiscal`, `documentos`, `portais`, `manutencao`, `captacao`, `sitebuilder`.
-- `supabase/`: `migrations`, `tests`. `docs/`: contexto, arquitetura, padrões, prompts.
+- `supabase/`: `migrations`, `tests`, `seeds`. `docs/`: contexto, arquitetura, padrões, prompts.
 
-Árvore completa em `docs/PADROES_VITE_SPA.md` seção 3. `apps/api`, backend próprio, entra na Parte 2.
+Árvore completa em `docs/PADROES_VITE_SPA.md` seção 3.
 
 ## Regras não negociáveis
 
 1. Não alterar `supabase/migrations` sem avisar e justificar. Foram fechadas em conversa de arquitetura.
-2. Nenhuma credencial em arquivo versionado. `service_role` nunca com prefixo `NEXT_PUBLIC_`.
+2. Nenhuma credencial em arquivo versionado. `service_role` nunca com prefixo `VITE_`, e vive só no `apps/api`.
 3. Stack fixa, acima. pnpm workspaces com Turborepo.
-4. Três clientes Supabase distintos: browser, server e middleware. Nunca um só.
-5. `'use client'` na folha, nunca no layout.
-6. Dado de tenant nunca cacheado.
+4. Um cliente Supabase no browser, `@supabase/supabase-js`, sessão em localStorage. O `apps/api` tem cliente server-side próprio. Nunca expor `service_role` no cliente.
+5. Guarda de rota no cliente é só UX. Autorização é RLS no banco, em toda query.
+6. Dado de tenant no cache do React Query com `staleTime` baixo, descartado na troca de organização. Nunca cacheado sem sessão.
 7. Termo proibido. A palavra antiga de quatro letras iniciada por P para o laudo de avaliação. Proibida em código, tabela, rótulo e documento. Usar "avaliação técnica de imóveis".
 8. Parar ao fim de cada etapa e mostrar o resultado antes de seguir.
 
-## Padrões Next.js
+## Padrões Vite SPA
 
-- Três clientes Supabase: browser em `core-auth/client.ts`, server em `core-auth/server.ts`, middleware em `core-auth/middleware.ts`. Todos usam a anon key e respeitam RLS.
-- `service_role` só em Route Handler, e só quando a operação exige ignorar RLS de propósito. Valida permissão antes com `app.tem_permissao`.
-- `'use client'` só na folha. Provider que precisa ser client, como o do React Query, vira componente próprio, importado no layout de servidor.
-- Dado de tenant nunca cacheado. Server Component que lê dado de tenant roda dinâmico. Cache estático só para conteúdo público sem sessão.
-- Libs client-only (`fabric`, `leaflet`, `html2canvas`, `jspdf`, `docx`, `xlsx`, `browser-image-compression`, `recharts`) sempre via `dynamic(() => import('./X'), { ssr: false })`.
+- Um cliente Supabase no browser, `core-auth/client.ts` com `@supabase/supabase-js`, anon key, sessão em localStorage, respeita RLS.
+- O `apps/api`, Hono, tem o cliente server-side. `service_role` só lá, e só quando a operação exige ignorar RLS de propósito. Valida o JWT do chamador e a permissão com `app.tem_permissao` antes.
+- Sem middleware. Guarda de rota no cliente, via React Router, só para UX. Autorização é RLS.
+- React Query em toda leitura de dado de tenant, com `staleTime` baixo e `refetchOnWindowFocus`. Prefetch nas rotas prováveis. Estado de carregamento por tela, nunca tela branca.
+- Libs client-only (`fabric`, `leaflet`, `html2canvas`, `jspdf`, `docx`, `xlsx`, `browser-image-compression`, `recharts`) não precisam de guarda de SSR, o app é SPA. Code-split com `React.lazy` só pelo tamanho do bundle.
 
 ## Sessão e organização ativa
 
-Troca de organização, nesta ordem. Se o passo 2 falhar, abortar. Não seguir para o refresh nem para a limpeza. Meia troca é pior que nenhuma.
+Troca de organização, nesta ordem. Se o passo 2 falhar, abortar. Meia troca é pior que nenhuma.
 
 1. Usuário escolhe a organização.
-2. `app.definir_org_ativa(uuid)`. A função valida o vínculo. Falha aqui aborta os passos seguintes.
+2. `app.definir_org_ativa(uuid)`. Valida o vínculo. Falha aqui aborta os passos seguintes.
 3. `supabase.auth.refreshSession()`. O token novo carrega o claim.
-4. `queryClient.clear()`. Descarta o cache client. Dado do tenant anterior não pode sobreviver à troca.
-5. `router.refresh()`. Descarta o cache RSC. O React Query só limpa o cache client. Dado de tenant lido em Server Component vem no payload RSC, cache separado, e precisa deste passo.
+4. `queryClient.clear()` e refetch. Descarta o cache do tenant anterior. É o passo esquecido, gera vazamento entre tenants.
 
-Os passos 4 e 5 são os esquecidos e geram vazamento entre tenants. O claim `organizacao_ativa` vem do hook `custom_access_token_hook`. Habilitar o hook no painel é responsabilidade do dono do projeto.
+O claim `organizacao_ativa` vem do hook `custom_access_token_hook`, habilitado no painel. Sem RSC não há `router.refresh`: o React Query é o único cache do cliente.
 
-Middleware: só faz refresh de sessão e redirect por presença de sessão. Não autoriza. Usa `getUser()`, nunca `getSession()`. `getSession()` lê o cookie sem validar a assinatura no servidor. Autorização é RLS no banco.
+Guarda e autorização: o cliente usa `getSession()` para UX, esconder telas sem sessão. Não há middleware nem `getUser` de servidor no caminho. Autorização é RLS no banco, em toda query.
 
 ## Banco
 
@@ -88,7 +87,7 @@ Guardas que afetam qualquer código:
 
 ## Segredos
 
-Nunca versionar. `.env` fica no gitignore. `.env.example` só com placeholders vazios. `service_role` nunca com prefixo `NEXT_PUBLIC_`. Chaves de IA e de gateway ficam no Supabase Vault, referenciadas por `referencia_segredo`, nunca em coluna nem em env do app. Segredo exposto por engano: rotacionar de imediato, não basta reverter.
+Nunca versionar. `.env` fica no gitignore. `.env.example` só com placeholders vazios. `service_role` nunca com prefixo `VITE_`, vive só no `apps/api`. Chaves de IA e de gateway ficam no Supabase Vault, referenciadas por `referencia_segredo`, nunca em coluna nem em env do app. Segredo exposto por engano: rotacionar de imediato, não basta reverter.
 
 ## Idioma e estilo
 
@@ -96,8 +95,6 @@ PT-BR. Sem emoji, sem travessão, frases curtas, técnico e direto.
 
 ## Comandos
 
-A preencher conforme as etapas avançam.
-
-- `corepack enable pnpm` para habilitar o pnpm (Etapa 1).
-- `pnpm dev`, `pnpm build`, `pnpm lint` após a Etapa 1.
-- `supabase migration list`, `supabase migration repair --status applied` na Etapa 3. Nunca `db push`.
+- `corepack enable pnpm` para habilitar o pnpm.
+- `pnpm dev` no `apps/web`, Vite, e no `apps/api`, Hono local. `pnpm build`, `pnpm lint`.
+- `supabase db push` só em projeto novo vazio. Em projeto já aplicado, `supabase migration list` e, se preciso, `supabase migration repair --status applied`.

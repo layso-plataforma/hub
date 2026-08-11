@@ -8,11 +8,11 @@ Fase 0. Fundação. Critério de aceite: login, organização, membro e imóvel 
 
 ## Documentos, fonte da verdade
 
-Ler antes de escrever qualquer linha. Em conflito entre eles, `PADROES_NEXTJS.md` vence.
+Ler antes de escrever qualquer linha. Em conflito entre eles, `PADROES_VITE_SPA.md` vence.
 
 - `docs/CONTEXTO_MESTRE_plataforma.md`: visão, roadmap, o que migra e como.
 - `docs/ARQUITETURA_DADOS_FASE0.md`: modelo de dados, RLS, convenções. 13 migrations, 40 tabelas.
-- `docs/PADROES_NEXTJS.md`: decisões de Next.js. Precede o Contexto Mestre.
+- `docs/PADROES_VITE_SPA.md`: decisões de frontend e backend. Vite SPA mais backend em `apps/api`. Precede o Contexto Mestre.
 - `docs/PROMPT_CLAUDE_CODE_FASE0.md`: roteiro de execução da Fase 0.
 
 Este arquivo é um resumo operacional. Não duplica o modelo de dados nem as políticas de RLS. Para detalhe, ir ao doc.
@@ -32,7 +32,7 @@ Resolvidos a favor dos docs do Layso. Não reaplicar as versões globais:
 
 ## Stack
 
-Next.js 15 com App Router, React, TypeScript, Tailwind, shadcn/ui sobre Radix, `@supabase/ssr`, React Query, Zod. Monorepo com pnpm workspaces e Turborepo. Hospedagem na Vercel. Site público por contratante: motor ZBH, serviço separado. Detalhe em `docs/PADROES_NEXTJS.md` seção 2.
+Stack em migração para Vite SPA, decisão em `docs/PADROES_VITE_SPA.md`, é a Parte 2. Código atual ainda em Next.js 15 com App Router e `@supabase/ssr`, até a migração concluir. Fixos nos dois: React, TypeScript, Tailwind v4, shadcn/ui sobre Radix, React Query, Zod, monorepo pnpm com Turborepo, hospedagem Vercel. Backend próprio em `apps/api` com Hono. Site público por contratante: motor ZBH, serviço separado. Detalhe em `docs/PADROES_VITE_SPA.md` seção 2.
 
 ## Estrutura
 
@@ -41,7 +41,7 @@ Next.js 15 com App Router, React, TypeScript, Tailwind, shadcn/ui sobre Radix, `
 - `modules/`: `avaliacao`, `vistoria`, `imoveis`, `crm`, `locacao`, `financeiro`, `fiscal`, `documentos`, `portais`, `manutencao`, `captacao`, `sitebuilder`.
 - `supabase/`: `migrations`, `tests`. `docs/`: contexto, arquitetura, padrões, prompts.
 
-Árvore completa em `docs/PADROES_NEXTJS.md` seção 3.
+Árvore completa em `docs/PADROES_VITE_SPA.md` seção 3. `apps/api`, backend próprio, entra na Parte 2.
 
 ## Regras não negociáveis
 
@@ -78,7 +78,7 @@ Middleware: só faz refresh de sessão e redirect por presença de sessão. Não
 
 ## Banco
 
-13 migrations, 40 tabelas, RLS forçada em todas. Schema aplicado manualmente no painel do Supabase. Não reaplicar. Não rodar `db push`. Verificar `supabase_migrations.schema_migrations` antes de tudo. Se vazio, `supabase migration repair --status applied`. Modelo e políticas em `docs/ARQUITETURA_DADOS_FASE0.md`.
+13 migrations, 40 tabelas, RLS forçada em todas. No projeto novo em São Paulo, aplicar as 13 via `supabase db push`, projeto vazio, exceção autorizada. Num projeto já aplicado, não reaplicar nem rodar `db push`: verificar `supabase_migrations.schema_migrations` e, se preciso, `supabase migration repair --status applied`. Modelo e políticas em `docs/ARQUITETURA_DADOS_FASE0.md`.
 
 Guardas que afetam qualquer código:
 

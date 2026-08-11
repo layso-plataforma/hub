@@ -1,11 +1,8 @@
-'use client';
-
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { createClient } from './client';
 
-// Estado reativo da sessao para a UI client. No servidor, usar createClient de
-// ./server e getUser.
+// Estado reativo da sessao para a UI.
 export function useSession() {
   const [session, setSession] = useState<Session | null>(null);
   const [carregando, setCarregando] = useState(true);

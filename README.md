@@ -28,7 +28,7 @@ docs/       contexto mestre, arquitetura de dados, padroes Next.js, prompts
 13 migrations, 40 tabelas, RLS forçada em todas.
 
 ```bash
-supabase link --project-ref ppqxpqdhdwqyficicqzj
+supabase link --project-ref jbyhknlnagxyghtwrbph
 supabase db push
 ```
 

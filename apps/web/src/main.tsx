@@ -1,0 +1,17 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { RouterProvider } from 'react-router';
+import { QueryProvider } from '@layso/core-ui/query-provider';
+import { router } from './router';
+import './index.css';
+
+const root = document.getElementById('root');
+if (!root) throw new Error('Elemento #root nao encontrado.');
+
+createRoot(root).render(
+  <StrictMode>
+    <QueryProvider>
+      <RouterProvider router={router} />
+    </QueryProvider>
+  </StrictMode>,
+);

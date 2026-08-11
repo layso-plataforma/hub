@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '../../../packages/core-ui/src/styles/theme.css';
 
-/* Tailwind precisa varrer os componentes do core-ui para gerar as classes deles. */
+/* Tailwind precisa varrer os componentes do core-ui e as telas do app. */
 @source '../../../packages/core-ui/src/**/*.{ts,tsx}';
+@source './**/*.{ts,tsx}';

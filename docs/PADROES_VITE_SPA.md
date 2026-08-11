@@ -127,7 +127,7 @@ Dois projetos, dois arquivos.
 
 No `apps/api`, o rewrite manda tudo para a função Hono única, que roteia por path internamente, `/ia`, `/webhooks`. `regions: ["gru1"]` coloca o backend em São Paulo, colado no banco novo. CORS liberado por `cors()` do Hono, com allowlist das origens do web e dos portais.
 
-Dev sem CORS, proxy no `apps/web/vite.config.ts`:
+Dev sem CORS, proxy no `apps/web/vite.config.ts`. O `apps/api` local roda na porta 3010, para não colidir com outros projetos na 3001:
 
 ```ts
 import { defineConfig } from 'vite';
@@ -138,13 +138,13 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      '/api': { target: 'http://localhost:3001', changeOrigin: true },
+      '/api': { target: 'http://localhost:3010', changeOrigin: true },
     },
   },
 });
 ```
 
-Em dev, o `apps/api` roda local em `http://localhost:3001`, via `@hono/node-server`. O dev server do Vite encaminha `/api` para ele, mesma origem no navegador, sem CORS. Em dev, `VITE_API_URL` fica relativa, `/api`, e usa o proxy. Em prod, `VITE_API_URL` aponta para o domínio do `apps/api`.
+Em dev, o `apps/api` roda local em `http://localhost:3010`, via `@hono/node-server`. O dev server do Vite encaminha `/api` para ele, mesma origem no navegador, sem CORS. Em dev, `VITE_API_URL` fica relativa, `/api`, e usa o proxy. Em prod, `VITE_API_URL` aponta para o domínio do `apps/api`.
 
 ---
 

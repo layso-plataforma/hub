@@ -8,7 +8,7 @@ try {
   // Sem .env local, usa as variaveis do ambiente.
 }
 
-const port = Number(process.env.PORT ?? 3001);
+const port = Number(process.env.PORT ?? 3010);
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`apps/api local em http://localhost:${info.port}`);
 });

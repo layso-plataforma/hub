@@ -14,7 +14,7 @@ export default defineConfig({
     port: 3000,
     proxy: {
       // Backend Hono local em dev, evita CORS.
-      '/api': { target: 'http://localhost:3001', changeOrigin: true },
+      '/api': { target: 'http://localhost:3010', changeOrigin: true },
     },
   },
 });

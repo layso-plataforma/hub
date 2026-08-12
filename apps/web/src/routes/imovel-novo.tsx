@@ -44,8 +44,12 @@ async function criarImovel(dados: NovoImovel): Promise<void> {
   });
 
   if (erroImovel) {
-    // Compensa o endereco orfao. Delete fisico bloqueado, soft delete oficial.
-    await supabase.schema('app').rpc('excluir', { p_tabela: 'enderecos', p_id: endereco.id });
+    // Compensa o endereco orfao com update direto. A RLS permite ao membro da org.
+    // Delete fisico continua bloqueado; isto e soft delete.
+    await supabase
+      .from('enderecos')
+      .update({ excluido_em: new Date().toISOString() })
+      .eq('id', endereco.id);
     throw new Error('Falha ao criar o imóvel.');
   }
 }

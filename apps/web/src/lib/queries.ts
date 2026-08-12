@@ -19,11 +19,26 @@ export async function fetchOrgs() {
   return data;
 }
 
+function lerClaimOrgAtiva(accessToken: string): string | null {
+  const payload = accessToken.split('.')[1];
+  if (!payload) return null;
+  try {
+    const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+    const claims = JSON.parse(atob(b64 + pad)) as { organizacao_ativa?: string };
+    const org = claims.organizacao_ativa;
+    return typeof org === 'string' && org.length > 0 ? org : null;
+  } catch {
+    return null;
+  }
+}
+
+// Le a organizacao ativa do claim no JWT, sem RPC. O claim ja esta no token, posto pelo hook.
 export async function fetchOrgAtiva(): Promise<string | null> {
   const supabase = createClient();
-  const { data, error } = await supabase.schema('app').rpc('org_ativa');
-  if (error) throw error;
-  return data;
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? lerClaimOrgAtiva(token) : null;
 }
 
 export async function fetchImoveis(page: number) {

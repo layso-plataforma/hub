@@ -3209,6 +3209,10 @@ export type Database = {
     }
     Functions: {
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
+      definir_org_ativa: {
+        Args: { p_organizacao_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

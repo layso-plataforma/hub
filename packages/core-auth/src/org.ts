@@ -12,9 +12,10 @@ export function useTrocarOrganizacao() {
       const supabase = createClient();
 
       // 1. Valida o vinculo e grava perfis.organizacao_ativa_id.
-      const { error } = await supabase
-        .schema('app')
-        .rpc('definir_org_ativa', { p_organizacao_id: organizacaoId });
+      // Wrapper public.definir_org_ativa, a validacao fica na funcao de app.
+      const { error } = await supabase.rpc('definir_org_ativa', {
+        p_organizacao_id: organizacaoId,
+      });
       if (error) throw error;
 
       // 2. Token novo carrega o claim organizacao_ativa.

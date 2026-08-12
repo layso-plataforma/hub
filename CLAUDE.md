@@ -11,7 +11,7 @@ Fase 0. Fundação. Critério de aceite: login, organização, membro e imóvel 
 Ler antes de escrever qualquer linha. Em conflito entre eles, `PADROES_VITE_SPA.md` vence.
 
 - `docs/CONTEXTO_MESTRE_plataforma.md`: visão, roadmap, o que migra e como.
-- `docs/ARQUITETURA_DADOS_FASE0.md`: modelo de dados, RLS, convenções. 13 migrations, 40 tabelas.
+- `docs/ARQUITETURA_DADOS_FASE0.md`: modelo de dados, RLS, convenções. 14 migrations, 40 tabelas.
 - `docs/PADROES_VITE_SPA.md`: decisões de frontend e backend. Vite SPA mais backend em `apps/api`. Precede o Contexto Mestre.
 - `docs/PROMPT_CLAUDE_CODE_FASE0.md`: roteiro de execução da Fase 0.
 
@@ -77,7 +77,7 @@ Guarda e autorização: o cliente usa `getSession()` para UX, esconder telas sem
 
 ## Banco
 
-13 migrations, 40 tabelas, RLS forçada em todas. No projeto novo em São Paulo, aplicar as 13 via `supabase db push`, projeto vazio, exceção autorizada. Num projeto já aplicado, não reaplicar nem rodar `db push`: verificar `supabase_migrations.schema_migrations` e, se preciso, `supabase migration repair --status applied`. Modelo e políticas em `docs/ARQUITETURA_DADOS_FASE0.md`.
+14 migrations, 40 tabelas, RLS forçada em todas. No projeto novo em São Paulo, aplicar as 13 via `supabase db push`, projeto vazio, exceção autorizada. Num projeto já aplicado, não reaplicar nem rodar `db push`: verificar `supabase_migrations.schema_migrations` e, se preciso, `supabase migration repair --status applied`. Modelo e políticas em `docs/ARQUITETURA_DADOS_FASE0.md`.
 
 Guardas que afetam qualquer código:
 

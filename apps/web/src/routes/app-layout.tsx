@@ -1,13 +1,13 @@
 import { Link, Outlet, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { createClient } from '@layso/core-auth/client';
-import { fetchOrgAtiva, fetchOrgs, queryKeys } from '../lib/queries';
+import { orgAtivaQueryOptions, orgsQueryOptions } from '../lib/queries';
 import { Button } from '@layso/core-ui/button';
 
 export function AppLayout() {
   const navigate = useNavigate();
-  const { data: orgs } = useQuery({ queryKey: queryKeys.orgs, queryFn: fetchOrgs });
-  const { data: orgAtivaId } = useQuery({ queryKey: queryKeys.orgAtiva, queryFn: fetchOrgAtiva });
+  const { data: orgs } = useQuery(orgsQueryOptions);
+  const { data: orgAtivaId } = useQuery(orgAtivaQueryOptions);
   const ativa = orgs?.find((o) => o.id === orgAtivaId) ?? orgs?.[0] ?? null;
 
   async function sair() {

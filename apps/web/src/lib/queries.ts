@@ -70,3 +70,20 @@ export async function fetchMembros(orgId: string) {
     return { id: m.id, perfilId: m.perfil_id, nome };
   });
 }
+
+// A lista de orgs muda raro e a org ativa vem do token. Fora do refetch de foco,
+// para nao gerar pares de organizacoes mais imoveis a cada ganho de foco da janela.
+// Dado de tenant que envelhece, imoveis, mantem o default do QueryProvider.
+export const orgsQueryOptions = {
+  queryKey: queryKeys.orgs,
+  queryFn: fetchOrgs,
+  staleTime: 5 * 60_000,
+  refetchOnWindowFocus: false,
+};
+
+export const orgAtivaQueryOptions = {
+  queryKey: queryKeys.orgAtiva,
+  queryFn: fetchOrgAtiva,
+  staleTime: Infinity,
+  refetchOnWindowFocus: false,
+};

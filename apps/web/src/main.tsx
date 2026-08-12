@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { QueryProvider } from '@layso/core-ui/query-provider';
 import { router } from './router';
 import './index.css';
@@ -12,6 +13,7 @@ createRoot(root).render(
   <StrictMode>
     <QueryProvider>
       <RouterProvider router={router} />
+      {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
     </QueryProvider>
   </StrictMode>,
 );

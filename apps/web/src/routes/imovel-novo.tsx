@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createClient } from '@layso/core-auth/client';
 import { useSession } from '@layso/core-auth/session';
-import { fetchMembros, fetchOrgAtiva, queryKeys } from '../lib/queries';
+import { fetchMembros, fetchOrgAtiva, orgAtivaQueryOptions, queryKeys } from '../lib/queries';
 import { novoImovelSchema, tipoImovelValues, type NovoImovel } from '../lib/imovel-schema';
 import { Button } from '@layso/core-ui/button';
 import { Input } from '@layso/core-ui/input';
@@ -66,7 +66,7 @@ export function ImovelNovo() {
     formState: { errors },
   } = useForm<NovoImovel>({ resolver: zodResolver(novoImovelSchema) });
 
-  const { data: orgAtivaId } = useQuery({ queryKey: queryKeys.orgAtiva, queryFn: fetchOrgAtiva });
+  const { data: orgAtivaId } = useQuery(orgAtivaQueryOptions);
   const { data: membros } = useQuery({
     queryKey: queryKeys.membros(orgAtivaId ?? undefined),
     queryFn: () => fetchMembros(orgAtivaId as string),

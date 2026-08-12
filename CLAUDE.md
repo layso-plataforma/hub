@@ -60,6 +60,7 @@ Vite, React, TypeScript, Tailwind v4, shadcn/ui sobre Radix, React Router, `@sup
 - O `apps/api`, Hono, tem o cliente server-side. `service_role` só lá, e só quando a operação exige ignorar RLS de propósito. Valida o JWT do chamador e a permissão com `app.tem_permissao` antes.
 - Sem middleware. Guarda de rota no cliente, via React Router, só para UX. Autorização é RLS.
 - React Query em toda leitura de dado de tenant, com `staleTime` baixo e `refetchOnWindowFocus`. Prefetch nas rotas prováveis. Estado de carregamento por tela, nunca tela branca.
+- Medir cache de navegação por análise de código ou pelo React Query Devtools, nunca por contagem visual na aba Network. `refetchOnWindowFocus` com um painel de DevTools lateral gera eventos de foco constantes que refazem as queries e mascaram a medição. O sintoma parece loop, mas é o observador causando refetch.
 - Libs client-only (`fabric`, `leaflet`, `html2canvas`, `jspdf`, `docx`, `xlsx`, `browser-image-compression`, `recharts`) não precisam de guarda de SSR, o app é SPA. Code-split com `React.lazy` só pelo tamanho do bundle.
 
 ## Sessão e organização ativa

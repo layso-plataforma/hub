@@ -1,4 +1,5 @@
 import { createClient } from '@layso/core-auth/client';
+import { FINALIDADES_IMOVEL, SITUACOES_IMOVEL, TIPOS_IMOVEL } from './imovel-format';
 
 export const PAGE_SIZE = 20;
 
@@ -6,8 +7,16 @@ export const queryKeys = {
   orgs: ['organizacoes'] as const,
   orgAtiva: ['org-ativa'] as const,
   papeis: ['meus-papeis'] as const,
-  imoveis: (page: number) => ['imoveis', page] as const,
+  imoveis: (page: number, filtros?: FiltrosImoveis) =>
+    ['imoveis', page, filtros ?? {}] as const,
   membros: (orgId: string | undefined) => ['membros', orgId] as const,
+};
+
+export type FiltrosImoveis = {
+  busca?: string;
+  situacao?: string;
+  finalidade?: string;
+  tipo?: string;
 };
 
 export async function fetchOrgs() {
@@ -78,18 +87,73 @@ export async function fetchOrgAtiva(): Promise<string | null> {
   return token ? lerClaimOrgAtiva(token) : null;
 }
 
-export async function fetchImoveis(page: number) {
+const SELECT_IMOVEL =
+  'id, codigo_interno, tipo, situacao, finalidade, titulo, area_privativa, area_total, valor_venda, valor_locacao, atualizado_em, enderecos(logradouro, numero, bairro, cidade, uf)';
+
+export type ImovelLista = {
+  id: string;
+  codigo_interno: string;
+  tipo: string;
+  situacao: string;
+  finalidade: string;
+  titulo: string | null;
+  area_privativa: number | null;
+  area_total: number | null;
+  valor_venda: number | null;
+  valor_locacao: number | null;
+  atualizado_em: string | null;
+  enderecos: {
+    logradouro: string | null;
+    numero: string | null;
+    bairro: string | null;
+    cidade: string;
+    uf: string;
+  } | null;
+};
+
+// Remove caracteres com significado na sintaxe de filtro do PostgREST antes de montar o or.
+function limparBusca(termo: string): string {
+  return termo.replace(/[,()%*:\\]/g, ' ').trim();
+}
+
+export async function fetchPerfilAtual(): Promise<{ nome_completo: string; email: string } | null> {
+  const supabase = createClient();
+  const { data: sess } = await supabase.auth.getSession();
+  const uid = sess.session?.user?.id;
+  if (!uid) return null;
+  const { data, error } = await supabase
+    .from('perfis')
+    .select('nome_completo, email')
+    .eq('id', uid)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function fetchImoveis(page: number, filtros: FiltrosImoveis = {}) {
   const supabase = createClient();
   const from = page * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
   // Sem filtro de organizacao_id. A RLS filtra tenant e soft delete. Paginacao por range.
-  const { data, count, error } = await supabase
+  let query = supabase
     .from('imoveis')
-    .select('id, codigo_interno, tipo, situacao, titulo', { count: 'exact' })
-    .order('criado_em', { ascending: false })
-    .range(from, to);
+    .select(SELECT_IMOVEL, { count: 'exact' })
+    .order('atualizado_em', { ascending: false });
+
+  // Os valores vem dos selects, sempre um membro do enum. Cast para o literal que a coluna espera.
+  if (filtros.situacao)
+    query = query.eq('situacao', filtros.situacao as (typeof SITUACOES_IMOVEL)[number]);
+  if (filtros.finalidade)
+    query = query.eq('finalidade', filtros.finalidade as (typeof FINALIDADES_IMOVEL)[number]);
+  if (filtros.tipo) query = query.eq('tipo', filtros.tipo as (typeof TIPOS_IMOVEL)[number]);
+  if (filtros.busca) {
+    const b = limparBusca(filtros.busca);
+    if (b) query = query.or(`codigo_interno.ilike.%${b}%,titulo.ilike.%${b}%`);
+  }
+
+  const { data, count, error } = await query.range(from, to);
   if (error) throw error;
-  return { imoveis: data, total: count ?? 0 };
+  return { imoveis: (data ?? []) as unknown as ImovelLista[], total: count ?? 0 };
 }
 
 export async function fetchMembros(orgId: string) {
@@ -128,6 +192,13 @@ export const orgAtivaQueryOptions = {
 export const papeisQueryOptions = {
   queryKey: queryKeys.papeis,
   queryFn: fetchMeuPapelPorOrg,
+  staleTime: 5 * 60_000,
+  refetchOnWindowFocus: false,
+};
+
+export const perfilQueryOptions = {
+  queryKey: ['perfil-atual'] as const,
+  queryFn: fetchPerfilAtual,
   staleTime: 5 * 60_000,
   refetchOnWindowFocus: false,
 };

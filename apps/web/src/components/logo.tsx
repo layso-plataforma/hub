@@ -26,15 +26,20 @@ function LogoMark({ className }: { className?: string }) {
 type LogoProps = {
   className?: string;
   markClassName?: string;
+  nomeClassName?: string;
   comNome?: boolean;
 };
 
-export function Logo({ className, markClassName, comNome = true }: LogoProps) {
+export function Logo({ className, markClassName, nomeClassName, comNome = true }: LogoProps) {
   return (
     <div className={cn('flex items-center gap-2', className)}>
       <LogoMark className={markClassName} />
       {comNome && (
-        <span className="text-2xl font-bold lowercase tracking-tight text-foreground">layso</span>
+        <span
+          className={cn('text-2xl font-bold lowercase tracking-tight text-foreground', nomeClassName)}
+        >
+          layso
+        </span>
       )}
     </div>
   );

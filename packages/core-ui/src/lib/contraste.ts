@@ -27,9 +27,12 @@ export function razaoContraste(corA: string, corB: string): number | null {
   return (clara + 0.05) / (escura + 0.05);
 }
 
-// A cor de marca serve de fundo com texto branco e de texto sobre superficie branca.
-// Os dois usos exigem razao >= 4.5 contra o branco. Hex invalido reprova.
+// A marca serve de fundo com texto branco e de texto sobre superficie clara. Aparece sobre
+// branco (cards) e sobre o canvas (#F8FAFC: fundo e linhas em hover). O canvas e a superficie
+// clara mais escura, entao validar contra ele garante AA nos dois usos. Hex invalido reprova.
+const SUPERFICIE_CLARA_MAIS_ESCURA = '#f8fafc';
+
 export function corValidaParaMarca(cor: string): boolean {
-  const razao = razaoContraste(cor, '#ffffff');
+  const razao = razaoContraste(cor, SUPERFICIE_CLARA_MAIS_ESCURA);
   return razao !== null && razao >= 4.5;
 }

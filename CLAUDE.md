@@ -70,7 +70,7 @@ Cor de marca por organização, lida de `organizacoes.cor_primaria`, aplicada em
 - Tokens em `core-ui/theme.css`. Camada de sistema fixa (sidebar navy, superfícies, texto, borda, semânticos) e camada de marca (`--brand` mais derivados por `color-mix`). Ponte com o Tailwind por `@theme inline`, obrigatório para o override em runtime funcionar. Com `@theme` puro o valor é assado no build e o override não faz nada.
 - `--brand` default é `#064ACB`. A marca entra só em botão primário, link, foco e indicador de seleção fora da sidebar. Sidebar e header são neutros fixos, nunca a marca.
 - `ThemeProvider`, client, por prop `corPrimaria`, desacoplado de supabase e React Query. Valida a cor e injeta só `--brand` no `:root`. Hover, active, soft e border derivam por CSS.
-- Gate de contraste: a cor do cliente precisa passar WCAG AA, razão maior ou igual a 4,5 contra branco. Falhou ou hex inválido: usa o default e `console.warn`, não quebra a tela.
+- Gate de contraste: a cor do cliente precisa passar WCAG AA, razão maior ou igual a 4,5 contra o canvas `#F8FAFC`, a superfície clara mais escura onde a marca aparece (fundo e linhas em hover). Validar contra o canvas, e não contra branco puro, garante AA também sobre os cards brancos. Falhou ou hex inválido: usa o default e `console.warn`, não quebra a tela.
 - Pendência para a tela futura de configuração de marca: hoje a falha de contraste só vai para o console. Quando existir UI de configuração de cor, o retorno de falha precisa ser visível na tela, não só no console.
 
 ## Sessão e organização ativa

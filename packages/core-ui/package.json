@@ -8,6 +8,7 @@
     "./button": "./src/components/button.tsx",
     "./input": "./src/components/input.tsx",
     "./card": "./src/components/card.tsx",
+    "./badge": "./src/components/badge.tsx",
     "./query-provider": "./src/providers/query-provider.tsx",
     "./theme-provider": "./src/providers/theme-provider.tsx",
     "./contraste": "./src/lib/contraste.ts",

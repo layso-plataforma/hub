@@ -11,6 +11,11 @@ export const router = createBrowserRouter([
   {
     element: <RotaProtegida />,
     children: [
+      // Seletor de organizacao: tela standalone (split-screen), protegida mas fora do AppLayout.
+      {
+        path: 'organizacoes',
+        lazy: async () => ({ Component: (await import('./routes/organizacoes')).Organizacoes }),
+      },
       {
         element: <AppLayout />,
         children: [
@@ -22,10 +27,6 @@ export const router = createBrowserRouter([
           {
             path: 'imoveis/novo',
             lazy: async () => ({ Component: (await import('./routes/imovel-novo')).ImovelNovo }),
-          },
-          {
-            path: 'organizacoes',
-            lazy: async () => ({ Component: (await import('./routes/organizacoes')).Organizacoes }),
           },
         ],
       },

@@ -5,6 +5,7 @@ export const PAGE_SIZE = 20;
 export const queryKeys = {
   orgs: ['organizacoes'] as const,
   orgAtiva: ['org-ativa'] as const,
+  papeis: ['meus-papeis'] as const,
   imoveis: (page: number) => ['imoveis', page] as const,
   membros: (orgId: string | undefined) => ['membros', orgId] as const,
 };
@@ -13,10 +14,46 @@ export async function fetchOrgs() {
   const supabase = createClient();
   const { data, error } = await supabase
     .from('organizacoes')
-    .select('id, razao_social, nome_fantasia, cor_primaria, cor_secundaria')
+    .select('id, razao_social, nome_fantasia, tipo, documento, creci, cor_primaria, cor_secundaria')
     .order('razao_social');
   if (error) throw error;
   return data;
+}
+
+export type PapelInfo = { codigo: string; nome: string; ordem: number };
+
+type MembroPapelRow = {
+  organizacao_id: string;
+  membro_papeis: { papeis: PapelInfo | null }[] | null;
+};
+
+// Papel do usuario logado em cada organizacao. Modelo N para N: membros -> membro_papeis -> papeis.
+// Reduz a um papel por org, o de maior privilegio (menor ordem). A RLS ja restringe ao tenant;
+// o filtro por perfil_id garante que e o papel do proprio usuario, nao de outro membro.
+export async function fetchMeuPapelPorOrg(): Promise<Record<string, PapelInfo>> {
+  const supabase = createClient();
+  const { data: sessData } = await supabase.auth.getSession();
+  const uid = sessData.session?.user?.id;
+  if (!uid) return {};
+  const { data, error } = await supabase
+    .from('membros')
+    .select('organizacao_id, membro_papeis(papeis(codigo, nome, ordem))')
+    .eq('perfil_id', uid)
+    .eq('situacao', 'ativo')
+    .is('excluido_em', null);
+  if (error) throw error;
+  const mapa: Record<string, PapelInfo> = {};
+  for (const m of (data ?? []) as MembroPapelRow[]) {
+    const papeis = (m.membro_papeis ?? [])
+      .map((mp) => mp.papeis)
+      .filter((p): p is PapelInfo => Boolean(p));
+    const melhor = papeis.reduce<PapelInfo | null>(
+      (acc, p) => (acc === null || p.ordem < acc.ordem ? p : acc),
+      null,
+    );
+    if (melhor) mapa[m.organizacao_id] = melhor;
+  }
+  return mapa;
 }
 
 function lerClaimOrgAtiva(accessToken: string): string | null {
@@ -85,5 +122,12 @@ export const orgAtivaQueryOptions = {
   queryKey: queryKeys.orgAtiva,
   queryFn: fetchOrgAtiva,
   staleTime: Infinity,
+  refetchOnWindowFocus: false,
+};
+
+export const papeisQueryOptions = {
+  queryKey: queryKeys.papeis,
+  queryFn: fetchMeuPapelPorOrg,
+  staleTime: 5 * 60_000,
   refetchOnWindowFocus: false,
 };

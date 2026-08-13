@@ -28,6 +28,14 @@ export const router = createBrowserRouter([
             path: 'imoveis/novo',
             lazy: async () => ({ Component: (await import('./routes/imovel-novo')).ImovelNovo }),
           },
+          {
+            path: 'avaliacoes',
+            lazy: async () => ({ Component: (await import('./routes/avaliacoes')).Avaliacoes }),
+          },
+          {
+            path: 'avaliacoes/:id',
+            lazy: async () => ({ Component: (await import('./routes/avaliacao-editor')).AvaliacaoEditor }),
+          },
         ],
       },
     ],

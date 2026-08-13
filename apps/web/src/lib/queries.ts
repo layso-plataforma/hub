@@ -10,6 +10,8 @@ export const queryKeys = {
   imoveis: (page: number, filtros?: FiltrosImoveis) =>
     ['imoveis', page, filtros ?? {}] as const,
   membros: (orgId: string | undefined) => ['membros', orgId] as const,
+  avaliacoes: ['avaliacoes'] as const,
+  avaliacao: (id: string | undefined) => ['avaliacao', id] as const,
 };
 
 export type FiltrosImoveis = {
@@ -200,5 +202,89 @@ export const perfilQueryOptions = {
   queryKey: ['perfil-atual'] as const,
   queryFn: fetchPerfilAtual,
   staleTime: 5 * 60_000,
+  refetchOnWindowFocus: false,
+};
+
+// --- Avaliacao tecnica de imoveis (Fase 1) ---
+
+export type AvaliacaoLista = {
+  id: string;
+  numero: string;
+  situacao: string;
+  imovel_id: string;
+  criado_em: string | null;
+  imoveis: { codigo_interno: string } | null;
+};
+
+export async function fetchAvaliacoes() {
+  const supabase = createClient();
+  // Sem filtro de organizacao_id: a RLS filtra tenant e soft delete.
+  const { data, error } = await supabase
+    .from('avaliacoes')
+    .select('id, numero, situacao, imovel_id, criado_em, imoveis(codigo_interno)')
+    .order('criado_em', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as unknown as AvaliacaoLista[];
+}
+
+export type SecaoAvaliacao = {
+  codigo_secao: string;
+  ordem: number;
+  conteudo: Record<string, unknown>;
+  concluida: boolean;
+};
+
+export type AvaliacaoDetalhe = {
+  id: string;
+  numero: string;
+  situacao: string;
+  imovel_id: string;
+  imoveis: { codigo_interno: string; titulo: string | null } | null;
+  avaliacao_secoes: SecaoAvaliacao[];
+};
+
+export async function fetchAvaliacao(id: string) {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from('avaliacoes')
+    .select(
+      'id, numero, situacao, imovel_id, imoveis(codigo_interno, titulo), avaliacao_secoes(codigo_secao, ordem, conteudo, concluida)',
+    )
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as unknown as AvaliacaoDetalhe;
+}
+
+// Criacao atomica via RPC: insere a avaliacao e as 15 secoes vazias, gera o numero.
+// A funcao no banco valida a permissao avaliacao.criar e deriva a org do imovel.
+export async function criarAvaliacao(imovelId: string): Promise<string> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc('criar_avaliacao', { p_imovel_id: imovelId });
+  if (error) throw error;
+  return data as string;
+}
+
+// Salva o conteudo (jsonb) de uma secao e o estado de conclusao. RLS exige avaliacao.editar.
+export async function salvarSecao(
+  avaliacaoId: string,
+  codigoSecao: string,
+  conteudo: Record<string, unknown>,
+  concluida: boolean,
+) {
+  const supabase = createClient();
+  // conteudo e jsonb livre; o tipo gerado espera Json. Cast no limite da escrita.
+  const { error } = await supabase
+    .from('avaliacao_secoes')
+    .update({ conteudo: conteudo as never, concluida })
+    .eq('avaliacao_id', avaliacaoId)
+    .eq('codigo_secao', codigoSecao);
+  if (error) throw error;
+}
+
+export const avaliacoesQueryOptions = {
+  queryKey: queryKeys.avaliacoes,
+  queryFn: fetchAvaliacoes,
+  staleTime: 60_000,
   refetchOnWindowFocus: false,
 };

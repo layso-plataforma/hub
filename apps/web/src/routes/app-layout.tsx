@@ -33,7 +33,7 @@ type Modulo = { rotulo: string; icon: Icone; to: string | null };
 const MODULOS: Modulo[] = [
   { rotulo: 'Início', icon: Home, to: null },
   { rotulo: 'Imóveis', icon: Building2, to: '/imoveis' },
-  { rotulo: 'Avaliações', icon: ClipboardList, to: null },
+  { rotulo: 'Avaliações', icon: ClipboardList, to: '/avaliacoes' },
   { rotulo: 'Vistorias', icon: ClipboardCheck, to: null },
   { rotulo: 'CRM', icon: Users, to: null },
   { rotulo: 'Locação', icon: KeyRound, to: null },

@@ -12,6 +12,7 @@
     "./query-provider": "./src/providers/query-provider.tsx",
     "./theme-provider": "./src/providers/theme-provider.tsx",
     "./contraste": "./src/lib/contraste.ts",
+    "./use-cep-autofill": "./src/hooks/use-cep-autofill.ts",
     "./utils": "./src/lib/utils.ts",
     "./theme.css": "./src/styles/theme.css"
   },

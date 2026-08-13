@@ -16,6 +16,7 @@ import {
 import { UF_ESTADOS, rotuloTipo } from '../lib/imovel-format';
 import { Button } from '@layso/core-ui/button';
 import { Input } from '@layso/core-ui/input';
+import { useCepAutofill } from '@layso/core-ui/use-cep-autofill';
 
 const CLASSE_SELECT =
   'h-[42px] w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
@@ -115,10 +116,19 @@ export function ImovelNovo() {
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<NovoImovel>({
     resolver: zodResolver(novoImovelSchema),
     defaultValues: { tipo: 'apartamento', finalidade: 'venda' },
+  });
+
+  // Autofill de endereco por CEP. Preenche logradouro, bairro, cidade e UF; o resto continua editavel.
+  const cepEstado = useCepAutofill(watch('cep') ?? '', (endereco) => {
+    setValue('logradouro', endereco.logradouro, { shouldValidate: true });
+    setValue('bairro', endereco.bairro, { shouldValidate: true });
+    setValue('cidade', endereco.cidade, { shouldValidate: true });
+    setValue('uf', endereco.uf, { shouldValidate: true });
   });
 
   const { data: orgAtivaId } = useQuery(orgAtivaQueryOptions);
@@ -219,7 +229,15 @@ export function ImovelNovo() {
                 <Input id="bairro" {...register('bairro')} className="h-[42px]" placeholder="Ex.: Jardins" />
               </Campo>
               <Campo label="CEP" obrigatorio htmlFor="cep" erro={errors.cep?.message}>
-                <Input id="cep" {...register('cep')} className="h-[42px]" placeholder="Ex.: 01454-000" />
+                <Input id="cep" {...register('cep')} className="h-[42px]" placeholder="Ex.: 01454-000" inputMode="numeric" />
+                {cepEstado.carregando && (
+                  <span className="text-xs text-muted-foreground">Buscando endereço...</span>
+                )}
+                {cepEstado.erro && (
+                  <span className="text-xs text-muted-foreground">
+                    CEP não encontrado. Preencha o endereço manualmente.
+                  </span>
+                )}
               </Campo>
 
               <Campo label="Cidade" obrigatorio htmlFor="cidade" className="lg:col-span-2" erro={errors.cidade?.message}>

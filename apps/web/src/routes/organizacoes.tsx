@@ -1,7 +1,7 @@
 import { useState, useTransition } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, ChevronRight, Info, LogOut, ShieldCheck } from 'lucide-react';
+import { Building2, ChevronRight, LogOut, ShieldCheck } from 'lucide-react';
 import { useTrocarOrganizacao } from '@layso/core-auth/org';
 import { createClient } from '@layso/core-auth/client';
 import { cn } from '@layso/core-ui/utils';
@@ -56,14 +56,11 @@ function documentoDaOrg(org: OrgLite): { rotulo: string; valor: string } {
   return { rotulo: 'CNPJ', valor: formatarCnpj(org.documento) };
 }
 
-const CHAVE_LEMBRAR = 'layso:lembrar-org';
-
 export function Organizacoes() {
   const navigate = useNavigate();
   const trocar = useTrocarOrganizacao();
   const [pending, start] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
-  const [lembrar, setLembrar] = useState(() => localStorage.getItem(CHAVE_LEMBRAR) === '1');
 
   const { data: orgs, isPending } = useQuery(orgsQueryOptions);
   const { data: ativaId } = useQuery(orgAtivaQueryOptions);
@@ -79,11 +76,6 @@ export function Organizacoes() {
         setErro('Não foi possível trocar de organização.');
       }
     });
-  }
-
-  function alternarLembrar(valor: boolean) {
-    setLembrar(valor);
-    localStorage.setItem(CHAVE_LEMBRAR, valor ? '1' : '0');
   }
 
   async function sair() {
@@ -172,18 +164,7 @@ export function Organizacoes() {
             })}
           </div>
 
-          <label className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={lembrar}
-              onChange={(e) => alternarLembrar(e.target.checked)}
-              className="size-4 rounded border-input accent-primary"
-            />
-            Lembrar minha escolha neste dispositivo
-            <Info className="size-4 text-muted-foreground" />
-          </label>
-
-          <p className="mt-6 text-sm text-muted-foreground">
+          <p className="mt-8 text-sm text-muted-foreground">
             Não encontrou sua organização?{' '}
             <button type="button" className="font-medium text-primary hover:underline">
               Fale com o administrador.

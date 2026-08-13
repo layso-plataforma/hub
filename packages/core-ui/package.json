@@ -9,6 +9,8 @@
     "./input": "./src/components/input.tsx",
     "./card": "./src/components/card.tsx",
     "./query-provider": "./src/providers/query-provider.tsx",
+    "./theme-provider": "./src/providers/theme-provider.tsx",
+    "./contraste": "./src/lib/contraste.ts",
     "./utils": "./src/lib/utils.ts",
     "./theme.css": "./src/styles/theme.css"
   },

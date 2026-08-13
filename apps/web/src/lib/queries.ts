@@ -13,7 +13,7 @@ export async function fetchOrgs() {
   const supabase = createClient();
   const { data, error } = await supabase
     .from('organizacoes')
-    .select('id, razao_social, nome_fantasia')
+    .select('id, razao_social, nome_fantasia, cor_primaria, cor_secundaria')
     .order('razao_social');
   if (error) throw error;
   return data;

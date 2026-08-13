@@ -63,6 +63,16 @@ Vite, React, TypeScript, Tailwind v4, shadcn/ui sobre Radix, React Router, `@sup
 - Medir cache de navegação por análise de código ou pelo React Query Devtools, nunca por contagem visual na aba Network. `refetchOnWindowFocus` com um painel de DevTools lateral gera eventos de foco constantes que refazem as queries e mascaram a medição. O sintoma parece loop, mas é o observador causando refetch.
 - Libs client-only (`fabric`, `leaflet`, `html2canvas`, `jspdf`, `docx`, `xlsx`, `browser-image-compression`, `recharts`) não precisam de guarda de SSR, o app é SPA. Code-split com `React.lazy` só pelo tamanho do bundle.
 
+## Theming por tenant
+
+Cor de marca por organização, lida de `organizacoes.cor_primaria`, aplicada em runtime.
+
+- Tokens em `core-ui/theme.css`. Camada de sistema fixa (sidebar navy, superfícies, texto, borda, semânticos) e camada de marca (`--brand` mais derivados por `color-mix`). Ponte com o Tailwind por `@theme inline`, obrigatório para o override em runtime funcionar. Com `@theme` puro o valor é assado no build e o override não faz nada.
+- `--brand` default é `#064ACB`. A marca entra só em botão primário, link, foco e indicador de seleção fora da sidebar. Sidebar e header são neutros fixos, nunca a marca.
+- `ThemeProvider`, client, por prop `corPrimaria`, desacoplado de supabase e React Query. Valida a cor e injeta só `--brand` no `:root`. Hover, active, soft e border derivam por CSS.
+- Gate de contraste: a cor do cliente precisa passar WCAG AA, razão maior ou igual a 4,5 contra branco. Falhou ou hex inválido: usa o default e `console.warn`, não quebra a tela.
+- Pendência para a tela futura de configuração de marca: hoje a falha de contraste só vai para o console. Quando existir UI de configuração de cor, o retorno de falha precisa ser visível na tela, não só no console.
+
 ## Sessão e organização ativa
 
 Troca de organização, nesta ordem. Se o passo 2 falhar, abortar. Meia troca é pior que nenhuma.

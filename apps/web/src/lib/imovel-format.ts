@@ -30,6 +30,11 @@ export const SITUACOES_IMOVEL = [
 
 export const FINALIDADES_IMOVEL = ['venda', 'locacao', 'venda_e_locacao', 'nenhuma'] as const;
 
+export const UF_ESTADOS = [
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG',
+  'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+] as const;
+
 const ROTULO_TIPO: Record<string, string> = {
   apartamento: 'Apartamento',
   casa: 'Casa',

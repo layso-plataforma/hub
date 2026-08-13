@@ -15,22 +15,34 @@ export const tipoImovelValues = [
   'outro',
 ] as const;
 
-// Obrigatorios espelham o que a tabela imoveis exige: codigo, tipo, responsavel e endereco.
-// O resto e opcional e fica na secao recolhivel.
+export const finalidadeImovelValues = [
+  'venda',
+  'locacao',
+  'venda_e_locacao',
+  'nenhuma',
+] as const;
+
+// Obrigatorios seguem o mockup de cadastro: referencia, tipo, finalidade e o endereco completo.
+// Opcionais (area, ano, matricula) ficam na secao recolhivel. responsavel_membro_id e exigido
+// pela tabela, nao aparece no formulario e recebe por padrao o membro do usuario logado.
 export const novoImovelSchema = z.object({
-  codigo_interno: z.string().min(1, 'Informe o código interno.'),
+  codigo_interno: z.string().min(1, 'Informe a referência.'),
   tipo: z.enum(tipoImovelValues),
-  responsavel_membro_id: z.string().min(1, 'Selecione o responsável.'),
-  logradouro: z.string().min(1, 'Informe o logradouro.'),
+  finalidade: z.enum(finalidadeImovelValues),
+  responsavel_membro_id: z
+    .string({ error: 'Sem membro responsável na organização ativa.' })
+    .min(1, 'Sem membro responsável na organização ativa.'),
+  logradouro: z.string().min(1, 'Informe o endereço.'),
   numero: z.string().min(1, 'Informe o número.'),
+  complemento: z.string().optional(),
+  bairro: z.string().min(1, 'Informe o bairro.'),
+  cep: z.string().min(1, 'Informe o CEP.'),
   cidade: z.string().min(1, 'Informe a cidade.'),
   uf: z.string().regex(/^[A-Za-z]{2}$/, 'UF com duas letras.'),
-  bairro: z.string().optional(),
-  cep: z.string().optional(),
-  titulo: z.string().optional(),
+  area_privativa: z.string().optional(),
   area_total: z.string().optional(),
-  quartos: z.string().optional(),
-  valor_venda: z.string().optional(),
+  ano_construcao: z.string().optional(),
+  matricula: z.string().optional(),
 });
 
 export type NovoImovel = z.infer<typeof novoImovelSchema>;

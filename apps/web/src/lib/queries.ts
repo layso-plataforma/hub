@@ -265,6 +265,16 @@ export async function criarAvaliacao(imovelId: string): Promise<string> {
   return data as string;
 }
 
+// Atualiza colunas promovidas em avaliacoes (ex: finalidade). RLS exige avaliacao.editar.
+export async function atualizarAvaliacao(avaliacaoId: string, patch: Record<string, unknown>) {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from('avaliacoes')
+    .update(patch as never)
+    .eq('id', avaliacaoId);
+  if (error) throw error;
+}
+
 // Salva o conteudo (jsonb) de uma secao e o estado de conclusao. RLS exige avaliacao.editar.
 export async function salvarSecao(
   avaliacaoId: string,

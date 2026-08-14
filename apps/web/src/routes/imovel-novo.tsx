@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Asterisk, Building2, ChevronDown, MapPin, Tag } from 'lucide-react';
 import { createClient } from '@layso/core-auth/client';
 import { useSession } from '@layso/core-auth/session';
-import { fetchMembros, fetchOrgAtiva, orgAtivaQueryOptions, queryKeys } from '../lib/queries';
+import { fetchMembros, orgAtivaQueryOptions, orgsQueryOptions, queryKeys } from '../lib/queries';
 import {
   finalidadeImovelValues,
   novoImovelSchema,
@@ -63,10 +63,8 @@ function inteiroOuNulo(v?: string): number | null {
   return v && v.trim() ? Number.parseInt(v, 10) : null;
 }
 
-async function criarImovel(dados: NovoImovel): Promise<void> {
+async function criarImovel(dados: NovoImovel, orgId: string): Promise<void> {
   const supabase = createClient();
-  const orgId = await fetchOrgAtiva();
-  if (!orgId) throw new Error('Sem organização ativa.');
 
   const { data: endereco, error: erroEndereco } = await supabase
     .from('enderecos')
@@ -131,11 +129,17 @@ export function ImovelNovo() {
     setValue('uf', endereco.uf, { shouldValidate: true });
   });
 
+  const { data: orgs } = useQuery(orgsQueryOptions);
   const { data: orgAtivaId } = useQuery(orgAtivaQueryOptions);
+  // Fallback para a primeira org quando o claim organizacao_ativa nao chega (hook desligado
+  // no painel, ou token antigo). Mesmo padrao do AppLayout. A criacao de avaliacao nao depende
+  // disto: a funcao no banco resolve a org pelo imovel e o membro por auth.uid.
+  const orgId = orgAtivaId ?? orgs?.[0]?.id ?? null;
+
   const { data: membros } = useQuery({
-    queryKey: queryKeys.membros(orgAtivaId ?? undefined),
-    queryFn: () => fetchMembros(orgAtivaId as string),
-    enabled: !!orgAtivaId,
+    queryKey: queryKeys.membros(orgId ?? undefined),
+    queryFn: () => fetchMembros(orgId as string),
+    enabled: !!orgId,
   });
 
   // O responsavel nao aparece no formulario (o mockup nao o mostra). Padrao: o usuario logado.
@@ -147,7 +151,10 @@ export function ImovelNovo() {
   }, [membros, session, setValue]);
 
   const mutation = useMutation({
-    mutationFn: criarImovel,
+    mutationFn: (dados: NovoImovel) => {
+      if (!orgId) throw new Error('Sem organização.');
+      return criarImovel(dados, orgId);
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['imoveis'] });
       navigate('/imoveis');

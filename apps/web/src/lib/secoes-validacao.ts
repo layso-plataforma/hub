@@ -37,3 +37,14 @@ export const validarSolicitante = (c: Conteudo): boolean => {
   if (c.estrangeiro === true) return true;
   return typeof c.cpf === 'string' && isValidCPF(c.cpf);
 };
+
+// Lote 3a
+function temFator(v: unknown): boolean {
+  return Array.isArray(v) && v.some((x) => typeof x === 'string' && x.trim() !== '');
+}
+
+export const validarVistoria = (c: Conteudo): boolean =>
+  preenchido(c.data_vistoria) && preenchido(c.situacao_ocupacao);
+export const validarFatores = (c: Conteudo): boolean =>
+  temFator(c.valorizacao) || temFator(c.depreciacao);
+export const validarJustificativa = (c: Conteudo): boolean => preenchido(c.grau_fundamentacao);

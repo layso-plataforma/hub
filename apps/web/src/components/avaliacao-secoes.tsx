@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
+import { Plus, X } from 'lucide-react';
 import { Input } from '@layso/core-ui/input';
 import { useCepAutofill } from '@layso/core-ui/use-cep-autofill';
 import { UF_ESTADOS } from '../lib/imovel-format';
-import { applyCPFMask, applyRGMask, isValidCPF } from '../lib/mascaras';
+import { applyCPFMask, applyDateMask, applyRGMask, isValidCPF } from '../lib/mascaras';
+import { GRAUS_FUNDAMENTACAO, SITUACOES_OCUPACAO } from '../lib/secoes-opcoes';
 
 // Componentes reais de secao (Lote 1 e Lote 2a). Controlados pelo editor: recebem o
 // conteudo (jsonb da secao) e devolvem o conteudo novo por onChange. O editor cuida do
@@ -894,6 +896,185 @@ export function SolicitanteSecao({ conteudo, onChange }: SecaoProps) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// --- Lote 3a: secoes simples independentes ---
+
+export function VistoriaSecao({ conteudo, onChange }: SecaoProps) {
+  const set = (campo: string, valor: string) => onChange({ ...conteudo, [campo]: valor });
+  return (
+    <div className="flex flex-col gap-4">
+      <div className={CAIXA_INFO}>
+        Data da vistoria e situação de ocupação do imóvel no momento da inspeção.
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className={CAMPO}>
+          <label htmlFor="vist-data" className={LABEL}>
+            Data da vistoria <Obrigatorio />
+          </label>
+          <Input
+            id="vist-data"
+            value={texto(conteudo.data_vistoria)}
+            onChange={(e) => set('data_vistoria', applyDateMask(e.target.value))}
+            placeholder="dd/mm/aaaa"
+            inputMode="numeric"
+            maxLength={10}
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="vist-situacao" className={LABEL}>
+            Situação do imóvel <Obrigatorio />
+          </label>
+          <select
+            id="vist-situacao"
+            value={texto(conteudo.situacao_ocupacao)}
+            onChange={(e) => set('situacao_ocupacao', e.target.value)}
+            className={SELECT}
+          >
+            <option value="">Selecione</option>
+            {SITUACOES_OCUPACAO.map((s) => (
+              <option key={s.valor} value={s.valor}>
+                {s.rotulo}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ListaFatores({
+  titulo,
+  itens,
+  acento,
+  onChange,
+}: {
+  titulo: string;
+  itens: string[];
+  acento: string;
+  onChange: (itens: string[]) => void;
+}) {
+  const [novo, setNovo] = useState('');
+  const adicionar = () => {
+    const t = novo.trim();
+    if (!t) return;
+    onChange([...itens, t]);
+    setNovo('');
+  };
+  const remover = (i: number) => onChange(itens.filter((_, idx) => idx !== i));
+  return (
+    <div className="flex flex-col gap-3">
+      <p className={`text-sm font-semibold ${acento}`}>{titulo}</p>
+      <div className="flex gap-2">
+        <Input
+          value={novo}
+          onChange={(e) => setNovo(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              adicionar();
+            }
+          }}
+          placeholder="Descreva o fator"
+          className={INPUT}
+        />
+        <button
+          type="button"
+          onClick={adicionar}
+          aria-label="Adicionar fator"
+          className="flex size-[42px] shrink-0 items-center justify-center rounded-md border border-input text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <Plus className="size-4" />
+        </button>
+      </div>
+      <div className="flex flex-col gap-2">
+        {itens.map((fator, i) => (
+          <div
+            key={`${i}-${fator}`}
+            className="flex items-center justify-between rounded-md bg-muted px-3 py-2"
+          >
+            <span className="text-sm text-foreground">{fator}</span>
+            <button
+              type="button"
+              onClick={() => remover(i)}
+              aria-label="Remover fator"
+              className="text-muted-foreground hover:text-destructive"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function FatoresSecao({ conteudo, onChange }: SecaoProps) {
+  const valorizacao = Array.isArray(conteudo.valorizacao) ? (conteudo.valorizacao as string[]) : [];
+  const depreciacao = Array.isArray(conteudo.depreciacao) ? (conteudo.depreciacao as string[]) : [];
+  return (
+    <div className="flex flex-col gap-4">
+      <div className={CAIXA_INFO}>
+        Fatores que valorizam ou depreciam o imóvel. Adicione quantos precisar.
+      </div>
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+        <ListaFatores
+          titulo="Valorizam o imóvel"
+          itens={valorizacao}
+          acento="text-success"
+          onChange={(itens) => onChange({ ...conteudo, valorizacao: itens })}
+        />
+        <ListaFatores
+          titulo="Depreciam o imóvel"
+          itens={depreciacao}
+          acento="text-destructive"
+          onChange={(itens) => onChange({ ...conteudo, depreciacao: itens })}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function JustificativaSecao({ conteudo, onChange }: SecaoProps) {
+  const set = (campo: string, valor: string) => onChange({ ...conteudo, [campo]: valor });
+  return (
+    <div className="flex flex-col gap-4">
+      <div className={CAIXA_INFO}>Grau de fundamentação técnica e a justificativa da avaliação.</div>
+      <div className={CAMPO}>
+        <label htmlFor="just-grau" className={LABEL}>
+          Grau de fundamentação técnica <Obrigatorio />
+        </label>
+        <select
+          id="just-grau"
+          value={texto(conteudo.grau_fundamentacao)}
+          onChange={(e) => set('grau_fundamentacao', e.target.value)}
+          className={SELECT}
+        >
+          <option value="">Selecione o grau</option>
+          {GRAUS_FUNDAMENTACAO.map((g) => (
+            <option key={g.valor} value={g.valor}>
+              {g.rotulo}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className={CAMPO}>
+        <label htmlFor="just-detalhada" className={LABEL}>
+          Justificativa detalhada
+        </label>
+        <textarea
+          id="just-detalhada"
+          value={texto(conteudo.detalhada)}
+          onChange={(e) => set('detalhada', e.target.value)}
+          rows={8}
+          className={TEXTAREA}
+          placeholder="Critérios, amostragem de mercado, levantamento in loco, métodos aplicados..."
+        />
+      </div>
     </div>
   );
 }

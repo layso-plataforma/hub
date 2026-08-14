@@ -46,3 +46,33 @@ export function applyRGMask(v: string): string {
   if (d.length > 2) return `${d.slice(0, 2)}.${d.slice(2)}`;
   return d;
 }
+
+// Mascara de data: dd/mm/aaaa, progressiva.
+export function applyDateMask(v: string): string {
+  const d = apenasDigitos(v).slice(0, 8);
+  if (d.length > 4) return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+  if (d.length > 2) return `${d.slice(0, 2)}/${d.slice(2)}`;
+  return d;
+}
+
+// dd/mm/aaaa -> ISO aaaa-mm-dd, ou null se incompleta ou invalida (ex: 31/02). Para as
+// colunas promovidas de data, que sao date no banco; o jsonb guarda a mascara para exibir.
+export function dataParaIso(v: string): string | null {
+  const d = apenasDigitos(v);
+  if (d.length !== 8) return null;
+  const dia = Number(d.slice(0, 2));
+  const mes = Number(d.slice(2, 4));
+  const ano = Number(d.slice(4, 8));
+  if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return null;
+  const iso = `${d.slice(4, 8)}-${d.slice(2, 4)}-${d.slice(0, 2)}`;
+  const dt = new Date(`${iso}T00:00:00Z`);
+  if (
+    Number.isNaN(dt.getTime()) ||
+    dt.getUTCDate() !== dia ||
+    dt.getUTCMonth() + 1 !== mes ||
+    dt.getUTCFullYear() !== ano
+  ) {
+    return null;
+  }
+  return iso;
+}

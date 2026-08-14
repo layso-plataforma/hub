@@ -2,25 +2,33 @@ import { type ComponentType } from 'react';
 import {
   AvaliadorSecao,
   DoImovelSecao,
+  FatoresSecao,
   FinalidadeSecao,
+  JustificativaSecao,
   LocalizacaoSecao,
   MetodologiaSecao,
   ObjetoSecao,
   SituacaoDocumentalSecao,
   SolicitanteSecao,
+  VistoriaSecao,
   type SecaoProps,
 } from '../components/avaliacao-secoes';
 import {
   preenchido,
   validarAvaliador,
   validarDoImovel,
+  validarFatores,
   validarFinalidade,
+  validarJustificativa,
   validarLocalizacao,
   validarMetodologia,
   validarObjeto,
   validarSituacaoDocumental,
   validarSolicitante,
+  validarVistoria,
 } from './secoes-validacao';
+import { dataParaIso } from './mascaras';
+import { grauFundamentacaoNumero } from './secoes-opcoes';
 import { salvarSolicitante } from './queries';
 
 // Registro das secoes reais. So dados/funcoes, nenhum componente definido aqui:
@@ -69,5 +77,22 @@ export const COMPONENTES_SECAO: Record<string, SecaoDef> = {
         profissao: typeof c.profissao === 'string' ? c.profissao : undefined,
       });
     },
+  },
+  // Lote 3a (jsonb + coluna promovida, sem calculo, sem cross-section)
+  vistoria: {
+    Componente: VistoriaSecao,
+    validar: validarVistoria,
+    // A mesma data vai para data_vistoria e data_referencia (decisao fechada). Invalida -> null.
+    colunaPromovida: (c) => {
+      const iso = dataParaIso(typeof c.data_vistoria === 'string' ? c.data_vistoria : '');
+      return { data_vistoria: iso, data_referencia: iso };
+    },
+  },
+  fatores: { Componente: FatoresSecao, validar: validarFatores },
+  justificativa: {
+    Componente: JustificativaSecao,
+    validar: validarJustificativa,
+    // Rotulo do grau -> smallint 1/2/3. Vazio/invalido grava null.
+    colunaPromovida: (c) => ({ grau_fundamentacao: grauFundamentacaoNumero(c.grau_fundamentacao) }),
   },
 };

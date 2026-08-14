@@ -292,6 +292,42 @@ export async function salvarSecao(
   if (error) throw error;
 }
 
+// Base do apps/api. Em dev cai no Hono local (porta 3010); em producao vem do VITE_API_URL.
+const API_URL =
+  (import.meta.env as Record<string, string | undefined>).VITE_API_URL ?? 'http://localhost:3010';
+
+export type PessoaSolicitante = {
+  nome: string;
+  cpf: string;
+  rg?: string;
+  estado_civil?: string;
+  nacionalidade?: string;
+  profissao?: string;
+};
+
+// Vincula o solicitante (upsert de pessoa + FK) pelo endpoint do apps/api, que valida o JWT e
+// chama a RPC salvar_solicitante numa transacao. O jsonb da secao e salvo a parte, por salvarSecao.
+export async function salvarSolicitante(
+  avaliacaoId: string,
+  pessoa: PessoaSolicitante,
+): Promise<string> {
+  const supabase = createClient();
+  const { data: sess } = await supabase.auth.getSession();
+  const token = sess.session?.access_token;
+  if (!token) throw new Error('Sem sessao para vincular o solicitante.');
+  const resp = await fetch(`${API_URL}/avaliacoes/${avaliacaoId}/solicitante`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(pessoa),
+  });
+  if (!resp.ok) {
+    const corpo = (await resp.json().catch(() => ({}))) as { error?: string };
+    throw new Error(corpo.error ?? 'Falha ao vincular o solicitante.');
+  }
+  const json = (await resp.json()) as { pessoa_id: string };
+  return json.pessoa_id;
+}
+
 export const avaliacoesQueryOptions = {
   queryKey: queryKeys.avaliacoes,
   queryFn: fetchAvaliacoes,

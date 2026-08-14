@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Input } from '@layso/core-ui/input';
 import { useCepAutofill } from '@layso/core-ui/use-cep-autofill';
 import { UF_ESTADOS } from '../lib/imovel-format';
+import { applyCPFMask, applyRGMask, isValidCPF } from '../lib/mascaras';
 
 // Componentes reais de secao (Lote 1 e Lote 2a). Controlados pelo editor: recebem o
 // conteudo (jsonb da secao) e devolvem o conteudo novo por onChange. O editor cuida do
@@ -638,6 +639,261 @@ export function DoImovelSecao({ conteudo, onChange }: SecaoProps) {
           className={TEXTAREA}
         />
       </div>
+    </div>
+  );
+}
+
+// --- Lote 2b: Solicitante (snapshot + pessoa/FK) ---
+
+export function SolicitanteSecao({ conteudo, onChange }: SecaoProps) {
+  const set = (campo: string, valor: unknown) => onChange({ ...conteudo, [campo]: valor });
+  const estrangeiro = conteudo.estrangeiro === true;
+  const cpf = texto(conteudo.cpf);
+  // Validacao visual local (digito verificador), so no ramo nacional. Sem servico externo.
+  const cpfInvalido = !estrangeiro && cpf !== '' && !isValidCPF(cpf);
+
+  // Autofill de CEP ao digitar, com a mesma guarda de mount da Localizacao.
+  const cepEditado = useRef(false);
+  const cepEstado = useCepAutofill(texto(conteudo.cep), (end) => {
+    if (!cepEditado.current) return;
+    onChange({
+      ...conteudo,
+      logradouro: end.logradouro,
+      bairro: end.bairro,
+      cidade: end.cidade,
+      uf: end.uf,
+    });
+  });
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className={CAIXA_INFO}>
+        Dados de quem solicitou a avaliação. Pode ser diferente do proprietário do imóvel.
+      </div>
+
+      <label className="flex items-center gap-2 text-sm text-foreground">
+        <input
+          type="checkbox"
+          checked={estrangeiro}
+          onChange={(e) => set('estrangeiro', e.target.checked)}
+          className="size-4 rounded border-input accent-primary"
+        />
+        Solicitante estrangeiro
+      </label>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className={CAMPO}>
+          <label htmlFor="sol-nome" className={LABEL}>
+            Nome completo <Obrigatorio />
+          </label>
+          <Input
+            id="sol-nome"
+            value={texto(conteudo.nome)}
+            onChange={(e) => set('nome', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="sol-cpf" className={LABEL}>
+            CPF <Obrigatorio />
+          </label>
+          <Input
+            id="sol-cpf"
+            value={cpf}
+            onChange={(e) => set('cpf', applyCPFMask(e.target.value))}
+            className={INPUT}
+            placeholder="000.000.000-00"
+            inputMode="numeric"
+          />
+          {cpfInvalido && <p className="text-sm text-destructive">CPF inválido.</p>}
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="sol-nacionalidade" className={LABEL}>
+            Nacionalidade
+          </label>
+          <Input
+            id="sol-nacionalidade"
+            value={texto(conteudo.nacionalidade)}
+            onChange={(e) => set('nacionalidade', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="sol-estado-civil" className={LABEL}>
+            Estado civil
+          </label>
+          <Input
+            id="sol-estado-civil"
+            value={texto(conteudo.estado_civil)}
+            onChange={(e) => set('estado_civil', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="sol-profissao" className={LABEL}>
+            Profissão
+          </label>
+          <Input
+            id="sol-profissao"
+            value={texto(conteudo.profissao)}
+            onChange={(e) => set('profissao', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        {!estrangeiro && (
+          <div className={CAMPO}>
+            <label htmlFor="sol-rg" className={LABEL}>
+              RG
+            </label>
+            <Input
+              id="sol-rg"
+              value={texto(conteudo.rg)}
+              onChange={(e) => set('rg', applyRGMask(e.target.value))}
+              className={INPUT}
+              placeholder="00.000.000-0"
+              inputMode="numeric"
+            />
+          </div>
+        )}
+      </div>
+
+      {!estrangeiro ? (
+        <div className="flex flex-col gap-4">
+          <p className="text-sm font-semibold text-foreground">Endereço</p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className={CAMPO}>
+              <label htmlFor="sol-cep" className={LABEL}>
+                CEP
+              </label>
+              <Input
+                id="sol-cep"
+                value={texto(conteudo.cep)}
+                onChange={(e) => {
+                  cepEditado.current = true;
+                  set('cep', e.target.value);
+                }}
+                maxLength={9}
+                className={INPUT}
+              />
+              {cepEstado.carregando && <p className={APOIO}>Buscando endereço...</p>}
+              {cepEstado.erro && <p className="text-sm text-destructive">CEP não encontrado.</p>}
+            </div>
+            <div className={CAMPO}>
+              <label htmlFor="sol-logradouro" className={LABEL}>
+                Logradouro
+              </label>
+              <Input
+                id="sol-logradouro"
+                value={texto(conteudo.logradouro)}
+                onChange={(e) => set('logradouro', e.target.value)}
+                className={INPUT}
+              />
+            </div>
+            <div className={CAMPO}>
+              <label htmlFor="sol-numero" className={LABEL}>
+                Número
+              </label>
+              <Input
+                id="sol-numero"
+                value={texto(conteudo.numero)}
+                onChange={(e) => set('numero', e.target.value)}
+                className={INPUT}
+              />
+            </div>
+            <div className={CAMPO}>
+              <label htmlFor="sol-complemento" className={LABEL}>
+                Complemento
+              </label>
+              <Input
+                id="sol-complemento"
+                value={texto(conteudo.complemento)}
+                onChange={(e) => set('complemento', e.target.value)}
+                className={INPUT}
+              />
+            </div>
+            <div className={CAMPO}>
+              <label htmlFor="sol-bairro" className={LABEL}>
+                Bairro
+              </label>
+              <Input
+                id="sol-bairro"
+                value={texto(conteudo.bairro)}
+                onChange={(e) => set('bairro', e.target.value)}
+                className={INPUT}
+              />
+            </div>
+            <div className={CAMPO}>
+              <label htmlFor="sol-cidade" className={LABEL}>
+                Cidade
+              </label>
+              <Input
+                id="sol-cidade"
+                value={texto(conteudo.cidade)}
+                onChange={(e) => set('cidade', e.target.value)}
+                className={INPUT}
+              />
+            </div>
+            <div className={CAMPO}>
+              <label htmlFor="sol-uf" className={LABEL}>
+                UF
+              </label>
+              <select
+                id="sol-uf"
+                value={texto(conteudo.uf)}
+                onChange={(e) => set('uf', e.target.value)}
+                className={SELECT}
+              >
+                <option value="">UF</option>
+                {UF_ESTADOS.map((uf) => (
+                  <option key={uf} value={uf}>
+                    {uf}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <p className="text-sm font-semibold text-foreground">Documentos e endereço no exterior</p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className={CAMPO}>
+              <label htmlFor="sol-passaporte" className={LABEL}>
+                Passaporte
+              </label>
+              <Input
+                id="sol-passaporte"
+                value={texto(conteudo.passaporte)}
+                onChange={(e) => set('passaporte', e.target.value)}
+                className={INPUT}
+              />
+            </div>
+            <div className={CAMPO}>
+              <label htmlFor="sol-pais" className={LABEL}>
+                País de origem
+              </label>
+              <Input
+                id="sol-pais"
+                value={texto(conteudo.pais_origem)}
+                onChange={(e) => set('pais_origem', e.target.value)}
+                className={INPUT}
+              />
+            </div>
+          </div>
+          <div className={CAMPO}>
+            <label htmlFor="sol-endereco-int" className={LABEL}>
+              Endereço no exterior
+            </label>
+            <textarea
+              id="sol-endereco-int"
+              value={texto(conteudo.endereco_internacional)}
+              onChange={(e) => set('endereco_internacional', e.target.value)}
+              rows={2}
+              className={TEXTAREA}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

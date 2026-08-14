@@ -2,6 +2,8 @@
 // relevante, nunca "foi visitada" nem "prefill aconteceu". Centralizado para que o
 // registro (check da sidebar) e o prefill de criacao usem a MESMA regra, sem divergir.
 
+import { isValidCPF, isValidFullName } from './mascaras';
+
 type Conteudo = Record<string, unknown>;
 
 export function preenchido(v: unknown): boolean {
@@ -26,3 +28,12 @@ export const validarDoImovel = (c: Conteudo): boolean =>
   preenchido(c.descricao) &&
   preenchido(c.area_terreno) &&
   preenchido(c.area_construida);
+
+// Lote 2b. Fiel a origem: nome valido e CPF sempre exigidos; digito verificador do CPF
+// so no ramo nacional (estrangeiro pode ter CPF sem passar pelo verificador brasileiro).
+export const validarSolicitante = (c: Conteudo): boolean => {
+  const nomeOk = typeof c.nome === 'string' && isValidFullName(c.nome);
+  if (!nomeOk || !preenchido(c.cpf)) return false;
+  if (c.estrangeiro === true) return true;
+  return typeof c.cpf === 'string' && isValidCPF(c.cpf);
+};

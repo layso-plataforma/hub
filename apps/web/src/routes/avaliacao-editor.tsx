@@ -81,6 +81,10 @@ function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avalia
         if (def?.colunaPromovida) {
           await atualizarAvaliacao(avaliacaoId, def.colunaPromovida(d.conteudo));
         }
+        // Efeito relacional pos-save (ex: Solicitante grava pessoa + FK via endpoint).
+        if (def?.efeitoPosSave) {
+          await def.efeitoPosSave(avaliacaoId, d.conteudo);
+        }
         sujas.current.delete(codigo);
         // Remenda so a secao salva no cache. Sem invalidar, sem refetch.
         queryClient.setQueryData<AvaliacaoDetalhe>(queryKeys.avaliacao(avaliacaoId), (old) =>

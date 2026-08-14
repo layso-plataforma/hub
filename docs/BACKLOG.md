@@ -2,6 +2,11 @@
 
 Itens adiados de propósito, com escopo nomeado. Não são pendências soltas nem migrations. Revisitar na fase indicada.
 
+## Imóveis
+
+### Edição de imóvel existente
+Hoje só existe cadastro (`/imoveis/novo`), não há tela nem rota de edição de um imóvel já criado. Não é bug, é escopo ainda não mapeado. Fica para quando entrarmos em melhorias do módulo de imóveis, fora da Fase 1 de avaliação.
+
 ## Fase de layout (reconstrução das telas)
 
 ### Mobile da listagem de imóveis

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check } from 'lucide-react';
 import { Button } from '@layso/core-ui/button';
 import { Badge } from '@layso/core-ui/badge';
@@ -9,31 +9,136 @@ import {
   fetchAvaliacao,
   queryKeys,
   salvarSecao,
-  type SecaoAvaliacao,
+  type AvaliacaoDetalhe,
 } from '../lib/queries';
 import { situacaoAvaliacao, tituloSecao } from '../lib/secoes-avaliacao';
 
+const DEBOUNCE_MS = 1000;
+
+type Draft = { conteudo: Record<string, unknown>; concluida: boolean };
+type Status = 'idle' | 'salvando' | 'salvo' | 'erro';
+
 export function AvaliacaoEditor() {
   const { id } = useParams();
-  const [secaoAtiva, setSecaoAtiva] = useState<string | null>(null);
-
   const { data: aval, isPending } = useQuery({
     queryKey: queryKeys.avaliacao(id),
     queryFn: () => fetchAvaliacao(id as string),
     enabled: !!id,
+    // Nao refazer o fetch durante a edicao: o autosave remenda o cache. Refetch atropelaria o rascunho.
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 
   if (isPending || !aval) {
     return <p className="text-sm text-muted-foreground">Carregando avaliação...</p>;
   }
-
-  const secoes = [...aval.avaliacao_secoes].sort((a, b) => a.ordem - b.ordem);
-  const ativa = secoes.find((s) => s.codigo_secao === secaoAtiva) ?? secoes[0];
-  const sit = situacaoAvaliacao(aval.situacao);
-
-  if (!ativa) {
+  if (aval.avaliacao_secoes.length === 0) {
     return <p className="text-sm text-muted-foreground">Avaliação sem seções.</p>;
   }
+  return <EditorCarregado aval={aval} avaliacaoId={aval.id} />;
+}
+
+function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avaliacaoId: string }) {
+  const queryClient = useQueryClient();
+  const secoes = [...aval.avaliacao_secoes].sort((a, b) => a.ordem - b.ordem);
+  const sit = situacaoAvaliacao(aval.situacao);
+
+  // Rascunho de cada secao, em memoria. Sobrevive a troca de secao (nunca perde texto).
+  // Inicializado uma vez do que veio do banco; depois o rascunho e a verdade da edicao.
+  const [drafts, setDrafts] = useState<Record<string, Draft>>(() =>
+    Object.fromEntries(
+      aval.avaliacao_secoes.map((s) => [s.codigo_secao, { conteudo: s.conteudo, concluida: s.concluida }]),
+    ),
+  );
+  const [secaoAtiva, setSecaoAtiva] = useState(secoes[0]!.codigo_secao);
+  const [status, setStatus] = useState<Status>('idle');
+
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
+  const secaoAtivaRef = useRef(secaoAtiva);
+  secaoAtivaRef.current = secaoAtiva;
+  const sujas = useRef<Set<string>>(new Set());
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const salvar = useCallback(
+    async (codigo: string) => {
+      const d = draftsRef.current[codigo];
+      if (!d) return;
+      setStatus('salvando');
+      try {
+        await salvarSecao(avaliacaoId, codigo, d.conteudo, d.concluida);
+        sujas.current.delete(codigo);
+        // Remenda so a secao salva no cache da avaliacao. Sem invalidar, sem refetch.
+        queryClient.setQueryData<AvaliacaoDetalhe>(queryKeys.avaliacao(avaliacaoId), (old) =>
+          old
+            ? {
+                ...old,
+                avaliacao_secoes: old.avaliacao_secoes.map((s) =>
+                  s.codigo_secao === codigo
+                    ? { ...s, conteudo: d.conteudo, concluida: d.concluida }
+                    : s,
+                ),
+              }
+            : old,
+        );
+        setStatus('salvo');
+      } catch {
+        // Falha nao descarta o rascunho: fica em drafts, sujo, e reenvia na proxima alteracao
+        // ou no "Salvar agora". Nunca perde silenciosamente.
+        setStatus('erro');
+      }
+    },
+    [avaliacaoId, queryClient],
+  );
+
+  const editar = useCallback(
+    (codigo: string, patch: Partial<Draft>) => {
+      setDrafts((prev) => ({ ...prev, [codigo]: { ...prev[codigo]!, ...patch } }));
+      sujas.current.add(codigo);
+      setStatus('idle');
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => void salvar(codigo), DEBOUNCE_MS);
+    },
+    [salvar],
+  );
+
+  const trocarSecao = useCallback(
+    (codigo: string) => {
+      clearTimeout(timer.current);
+      // Flush estrutural: salva a secao atual (o rascunho ja esta em drafts, nao precisa esperar).
+      const atual = secaoAtivaRef.current;
+      if (sujas.current.has(atual)) void salvar(atual);
+      setSecaoAtiva(codigo);
+      setStatus('idle');
+    },
+    [salvar],
+  );
+
+  // Flush ao desmontar (sair da rota).
+  useEffect(() => {
+    const pendentes = sujas.current;
+    const t = timer;
+    return () => {
+      clearTimeout(t.current);
+      pendentes.forEach((codigo) => void salvar(codigo));
+    };
+  }, [salvar]);
+
+  // Aviso best-effort ao fechar a aba com pendencia.
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (sujas.current.size > 0) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, []);
+
+  const draftAtivo = drafts[secaoAtiva] ?? { conteudo: {}, concluida: false };
+  const anotacoes =
+    typeof draftAtivo.conteudo.anotacoes === 'string' ? (draftAtivo.conteudo.anotacoes as string) : '';
 
   return (
     <div className="flex flex-col gap-6">
@@ -61,12 +166,13 @@ export function AvaliacaoEditor() {
         <nav className="rounded-lg border border-border bg-card p-2 lg:w-72 lg:shrink-0">
           <ol className="flex flex-col">
             {secoes.map((s) => {
-              const ativaAqui = s.codigo_secao === ativa.codigo_secao;
+              const ativaAqui = s.codigo_secao === secaoAtiva;
+              const concluida = drafts[s.codigo_secao]?.concluida ?? s.concluida;
               return (
                 <li key={s.codigo_secao}>
                   <button
                     type="button"
-                    onClick={() => setSecaoAtiva(s.codigo_secao)}
+                    onClick={() => trocarSecao(s.codigo_secao)}
                     className={cn(
                       'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors',
                       ativaAqui
@@ -77,12 +183,12 @@ export function AvaliacaoEditor() {
                     <span
                       className={cn(
                         'flex size-5 shrink-0 items-center justify-center rounded-full text-xs',
-                        s.concluida
+                        concluida
                           ? 'bg-success-bg text-success'
                           : 'border border-border text-muted-foreground',
                       )}
                     >
-                      {s.concluida ? <Check className="size-3" /> : s.ordem}
+                      {concluida ? <Check className="size-3" /> : s.ordem}
                     </span>
                     <span className="truncate">{tituloSecao(s.codigo_secao)}</span>
                   </button>
@@ -92,70 +198,74 @@ export function AvaliacaoEditor() {
           </ol>
         </nav>
 
-        {/* Conteudo da secao ativa */}
-        <SecaoShell key={ativa.codigo_secao} avaliacaoId={aval.id} secao={ativa} />
+        {/* Conteudo da secao ativa (casca controlada pelo editor) */}
+        <section className="flex flex-1 flex-col gap-4 rounded-lg border border-border bg-card p-5">
+          <div>
+            <h2 className="text-base font-semibold text-foreground">{tituloSecao(secaoAtiva)}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Casca da seção. O componente real com os campos mapeados entra na Etapa 2. Por ora, o
+              conteúdo é salvo automaticamente em <code>avaliacao_secoes.conteudo</code> (jsonb).
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="anotacoes" className="text-sm font-medium text-foreground">
+              Anotações (rascunho)
+            </label>
+            <textarea
+              id="anotacoes"
+              value={anotacoes}
+              onChange={(e) =>
+                editar(secaoAtiva, {
+                  conteudo: { ...draftAtivo.conteudo, anotacoes: e.target.value },
+                })
+              }
+              rows={6}
+              placeholder="Digite e o texto é salvo sozinho após 1 segundo. Nada se perde ao trocar de seção."
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              checked={draftAtivo.concluida}
+              onChange={(e) => editar(secaoAtiva, { concluida: e.target.checked })}
+              className="size-4 rounded border-input accent-primary"
+            />
+            Marcar como concluída
+            <span className="text-xs text-muted-foreground">(manual, provisório)</span>
+          </label>
+          <p className="-mt-2 text-xs text-muted-foreground">
+            Provisório: na versão final, a conclusão vem da validação dos campos obrigatórios da
+            seção, não deste checkbox.
+          </p>
+
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              onClick={() => void salvar(secaoAtiva)}
+              disabled={status === 'salvando'}
+              className="h-10"
+            >
+              Salvar agora
+            </Button>
+            <StatusAutosave status={status} />
+          </div>
+        </section>
       </div>
     </div>
   );
 }
 
-function SecaoShell({ avaliacaoId, secao }: { avaliacaoId: string; secao: SecaoAvaliacao }) {
-  const queryClient = useQueryClient();
-  const [anotacoes, setAnotacoes] = useState(
-    typeof secao.conteudo?.anotacoes === 'string' ? (secao.conteudo.anotacoes as string) : '',
-  );
-  const [concluida, setConcluida] = useState(secao.concluida);
-
-  const salvar = useMutation({
-    // Merge: preserva o conteudo existente (ex: defaults do template) e adiciona a anotacao.
-    mutationFn: () =>
-      salvarSecao(avaliacaoId, secao.codigo_secao, { ...secao.conteudo, anotacoes }, concluida),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.avaliacao(avaliacaoId) }),
-  });
-
-  return (
-    <section className="flex flex-1 flex-col gap-4 rounded-lg border border-border bg-card p-5">
-      <div>
-        <h2 className="text-base font-semibold text-foreground">{tituloSecao(secao.codigo_secao)}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Casca da seção. O componente real com os campos mapeados entra na Etapa 2. Por ora, o
-          conteúdo é salvo em <code>avaliacao_secoes.conteudo</code> (jsonb).
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="anotacoes" className="text-sm font-medium text-foreground">
-          Anotações (rascunho)
-        </label>
-        <textarea
-          id="anotacoes"
-          value={anotacoes}
-          onChange={(e) => setAnotacoes(e.target.value)}
-          rows={6}
-          placeholder="Anotações temporárias desta seção, salvas no jsonb."
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        />
-      </div>
-
-      <label className="flex items-center gap-2 text-sm text-foreground">
-        <input
-          type="checkbox"
-          checked={concluida}
-          onChange={(e) => setConcluida(e.target.checked)}
-          className="size-4 rounded border-input accent-primary"
-        />
-        Marcar seção como concluída
-      </label>
-
-      <div className="flex items-center gap-3">
-        <Button onClick={() => salvar.mutate()} disabled={salvar.isPending} className="h-10">
-          {salvar.isPending ? 'Salvando...' : 'Salvar seção'}
-        </Button>
-        {salvar.isSuccess && !salvar.isPending && (
-          <span className="text-sm text-success">Salvo.</span>
-        )}
-        {salvar.isError && <span className="text-sm text-destructive">Falha ao salvar.</span>}
-      </div>
-    </section>
-  );
+function StatusAutosave({ status }: { status: Status }) {
+  if (status === 'salvando') return <span className="text-sm text-muted-foreground">Salvando…</span>;
+  if (status === 'salvo') return <span className="text-sm text-success">Salvo</span>;
+  if (status === 'erro')
+    return (
+      <span className="text-sm text-destructive">
+        Falha ao salvar. Alterações preservadas; tentando de novo ao editar ou em "Salvar agora".
+      </span>
+    );
+  return null;
 }

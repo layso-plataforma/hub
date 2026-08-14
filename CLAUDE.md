@@ -86,6 +86,8 @@ O claim `organizacao_ativa` vem do hook `custom_access_token_hook`, habilitado n
 
 Guarda e autorização: o cliente usa `getSession()` para UX, esconder telas sem sessão. Não há middleware nem `getUser` de servidor no caminho. Autorização é RLS no banco, em toda query.
 
+A RLS filtra por vínculo de membro, não pela organização ativa. Membro de várias organizações vê nas listagens os dados de todas elas juntos, não só o da org ativa. A org ativa serve para cabeçalho, cor da marca e para decidir em qual org o novo registro cai. É decisão de design da Fase 0, não bug. Detalhe e a decisão de produto em aberto (org ativa deveria filtrar?) em `docs/BACKLOG.md`, seção Multi-organização.
+
 ## Banco
 
 14 migrations, 40 tabelas, RLS forçada em todas. No projeto novo em São Paulo, aplicar as 13 via `supabase db push`, projeto vazio, exceção autorizada. Num projeto já aplicado, não reaplicar nem rodar `db push`: verificar `supabase_migrations.schema_migrations` e, se preciso, `supabase migration repair --status applied`. Modelo e políticas em `docs/ARQUITETURA_DADOS_FASE0.md`.

@@ -27,3 +27,12 @@ O mockup de cadastro tem uma dropzone "Fotos do imóvel". Omitida por ora para n
 
 ### Cadastro mobile em stepper
 O cadastro mobile do mockup usa um stepper de três passos (Dados principais, Opcionais, Fotos) com "Salvar e continuar". Hoje o cadastro é desktop-first (mesmo formulário, responsivo simples). O stepper mobile é tela própria. Fonte: `docs/design/mockups/cadastro-mobile.webp`.
+
+## Multi-organização (quando houver caso real de dois vínculos)
+
+### Escopo das listagens por organização ativa
+Hoje a RLS filtra por **vínculo de membro**, não pela organização ativa. Um usuário membro de várias organizações vê, nas listagens (`fetchImoveis`, avaliações, etc.), os dados de **todas** as suas organizações juntos, não só o da org ativa. A org ativa serve para cabeçalho, cor da marca e para decidir em qual org o novo registro cai na criação.
+
+Isto é **comportamento correto por design da Fase 0** (decisão tomada: "membro de várias orgs vê tudo junto"), não bug. Documentado aqui para não parecer bug quando o segundo vínculo real aparecer.
+
+Decisão de produto em aberto, a revisitar com caso real multi-org: vínculo múltiplo deve mesmo significar "ver tudo junto", ou a organização ativa deveria filtrar as listagens? Não decidir nem implementar sem esse caso real para testar.

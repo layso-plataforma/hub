@@ -54,10 +54,19 @@ Mapa para `pessoas` (migration 0005):
 | endereço (8–14) | `pessoas.endereco_id` → `enderecos` |
 | passaporte / país / endereço internacional | `documento` + `dados_extras` (jsonb) para o ramo estrangeiro |
 
-### DECISÃO A CONFIRMAR — snapshot da pessoa e ausência de PJ
+### DECISÃO APROVADA — snapshot da pessoa, sem PJ agora
 
-1. **Snapshot + FK**: confirmar o padrão pessoa (grava/atualiza `pessoas`, guarda `solicitante_pessoa_id`) **mais** snapshot no jsonb da seção. É o mesmo Critério 2 aplicado a uma entidade em vez do imóvel.
-2. **Sem solicitante PJ**: o texto de origem diz "pessoa ou empresa", mas o formulário só tem CPF/RG (física) ou passaporte (estrangeiro). Não há campo de CNPJ para solicitante pessoa jurídica, embora `lib/validators.ts` tenha `validateCNPJ` (usado noutro lugar). `pessoas.tipo` suporta `juridica`. Decisão: aceitar só física/estrangeiro agora (fiel à origem), ou já habilitar PJ com CNPJ? Recomendo fiel à origem agora, PJ como melhoria.
+1. **Snapshot + FK**: padrão pessoa, grava/atualiza `pessoas` e guarda `solicitante_pessoa_id`, **mais** snapshot no jsonb da seção. Critério 2 aplicado a uma entidade em vez do imóvel.
+2. **Sem solicitante PJ agora**: fiel à origem, física via CPF/RG ou estrangeiro via passaporte. PJ com CNPJ (`pessoas.tipo='juridica'`, `validateCNPJ` já existe em `lib/validators.ts`) fica como melhoria futura, não nesta fase.
+
+### Prefill opcional a partir do proprietário do imóvel (Etapa 2)
+
+Fonte de pré-preenchimento **opcional** da seção Solicitante, além do snapshot. Não contradiz o item 1: continua snapshot de uma `pessoas`; só define de onde vêm os valores iniciais.
+
+- O imóvel pode ter proprietário em `imovel_proprietarios` (migration 0006): `imovel_id`, `pessoa_id` → `pessoas`, `participacao_pct`, `principal`. Mesmo modelo de pessoa da D1.
+- Duas peças:
+  - (a) **Cadastro de imóvel** (`imovel-novo.tsx`): hoje não expõe proprietário. Adicionar um campo **opcional** de proprietário (nome, documento, física/estrangeiro, reaproveitando o padrão de pessoa). Se preenchido, grava a `pessoas` mais `imovel_proprietarios` (`principal=true`, `participacao_pct=100`).
+  - (b) **Seção Solicitante** (Etapa 2): ao criar avaliação para o imóvel, pré-preenche a partir do proprietário **principal**, se existir. **Editável** e **não bloqueia**: sem proprietário cadastrado, a seção nasce vazia. A avaliação pode ter solicitante diferente do dono (ex: comprador interessado).
 
 ## Dependências de lib
 

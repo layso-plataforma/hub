@@ -47,6 +47,8 @@ Como o destino é snapshot no jsonb, o armazenamento fica limpo (a seção guard
 
 **Requisito de UI (fase de componente, não implementar agora):** todo campo de credencial que o prefill não conseguir preencher (ex: CNAI ausente no perfil) aparece **vazio para preenchimento manual, nunca como se tivesse sido verificado**. Mesma lógica de "sugerido/pendente" registrada em [mapeamento-do-imovel.md](mapeamento-do-imovel.md) para `tipoImovel`: documento probatório, o avaliador não pode assinar um registro profissional que o sistema não confirmou. O que veio do perfil pode aparecer normal; o que faltou fica claramente pendente.
 
+**Prioridade na Etapa 2 (reforço do usuário):** o prefill do perfil do logado (nome, documento, credenciais) é **parte central** da seção Avaliador, não nice-to-have. Toda avaliação é assinada por quem está logado; a seção nasce dos dados do perfil. Tratar como core no Lote 2 da Etapa 2, não como refinamento opcional. Decisão inalterada, só reforço de prioridade.
+
 ## Dependências de lib
 
 `normalizeCNAI`, `normalizeCRECI`, `normalizeCAU`, `normalizeCREA` (`lib/maskUtils.ts`) — normalizações dos registros profissionais. `useAuth` (perfil) → no Layso, o perfil vem de `perfis` via `membros`.

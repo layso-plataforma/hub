@@ -1,8 +1,12 @@
+import { useRef, useState } from 'react';
 import { Input } from '@layso/core-ui/input';
+import { useCepAutofill } from '@layso/core-ui/use-cep-autofill';
+import { UF_ESTADOS } from '../lib/imovel-format';
 
-// Lote 1 da Etapa 2: os quatro componentes reais de secao. Controlados pelo editor:
-// recebem o conteudo (jsonb da secao) e devolvem o conteudo novo por onChange.
-// O editor cuida do autosave, do flush e da persistencia.
+// Componentes reais de secao (Lote 1 e Lote 2a). Controlados pelo editor: recebem o
+// conteudo (jsonb da secao) e devolvem o conteudo novo por onChange. O editor cuida do
+// autosave, do flush e da persistencia. As secoes de snapshot (Lote 2a) recebem o
+// conteudo ja pre-preenchido na criacao; aqui so exibem e editam.
 // Arquivo so de componentes (mais o tipo), para o Fast Refresh funcionar limpo.
 
 export type SecaoProps = {
@@ -17,6 +21,9 @@ function texto(v: unknown): string {
 const CAIXA_INFO = 'rounded-lg bg-muted p-4 text-sm text-muted-foreground';
 const LABEL = 'text-sm font-medium text-foreground';
 const APOIO = 'text-sm text-muted-foreground';
+const CAMPO = 'flex flex-col gap-1.5';
+const INPUT = 'h-[42px]';
+const INPUT_TRAVADO = 'h-[42px] bg-muted text-muted-foreground';
 const TEXTAREA =
   'w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 const SELECT =
@@ -167,6 +174,469 @@ export function ObjetoSecao({ conteudo, onChange }: SecaoProps) {
             placeholder="Ex: 987.654.321-0"
           />
         </div>
+      </div>
+    </div>
+  );
+}
+
+// --- Lote 2a: secoes de snapshot ---
+
+export function AvaliadorSecao({ conteudo, onChange }: SecaoProps) {
+  // Identidade e credenciais: snapshot do perfil do logado, travadas. So a apresentacao
+  // e editavel por avaliacao. A UI de "pendente" para credencial ausente entra no Lote 2c.
+  const set = (campo: string, valor: string) => onChange({ ...conteudo, [campo]: valor });
+  // Telefone e obrigatorio para concluir (contato do avaliador no documento probatorio). Se o
+  // snapshot veio sem telefone (perfil sem o dado), destrava para preenchimento manual, entrando
+  // no snapshot da secao; se veio preenchido, fica travado como o resto da identidade. Captura no
+  // mount para nao re-travar no meio da digitacao. Estende o padrao pendente das credenciais.
+  const [telefonePendente] = useState(() => !texto(conteudo.telefone));
+  return (
+    <div className="flex flex-col gap-6">
+      <div className={CAIXA_INFO}>
+        Identidade e credenciais vêm do seu perfil e ficam travadas. Só a apresentação é editável
+        por avaliação.
+      </div>
+
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-2 text-sm font-semibold text-foreground">Identidade</legend>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className={CAMPO}>
+            <label className={LABEL}>
+              Nome <Obrigatorio />
+            </label>
+            <Input value={texto(conteudo.nome)} disabled className={INPUT_TRAVADO} />
+          </div>
+          <div className={CAMPO}>
+            <label className={LABEL}>
+              E-mail <Obrigatorio />
+            </label>
+            <Input value={texto(conteudo.email)} disabled className={INPUT_TRAVADO} />
+          </div>
+          <div className={CAMPO}>
+            <label htmlFor="avaliador-telefone" className={LABEL}>
+              Telefone <Obrigatorio />
+            </label>
+            {telefonePendente ? (
+              <>
+                <Input
+                  id="avaliador-telefone"
+                  value={texto(conteudo.telefone)}
+                  onChange={(e) => set('telefone', e.target.value)}
+                  className={INPUT}
+                  placeholder="Não consta no seu perfil, informe aqui"
+                />
+                <p className={APOIO}>Pendente: seu perfil não tem telefone. Informe para concluir.</p>
+              </>
+            ) : (
+              <Input value={texto(conteudo.telefone)} disabled className={INPUT_TRAVADO} />
+            )}
+          </div>
+          <div className={CAMPO}>
+            <label className={LABEL}>CPF</label>
+            <Input value={texto(conteudo.cpf)} disabled className={INPUT_TRAVADO} />
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-2 text-sm font-semibold text-foreground">Credenciais</legend>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className={CAMPO}>
+            <label className={LABEL}>CRECI</label>
+            <Input value={texto(conteudo.creci)} disabled className={INPUT_TRAVADO} />
+          </div>
+          <div className={CAMPO}>
+            <label className={LABEL}>CNAI</label>
+            <Input
+              value={texto(conteudo.cnai)}
+              disabled
+              className={INPUT_TRAVADO}
+              placeholder="Preenchimento manual"
+            />
+          </div>
+          <div className={CAMPO}>
+            <label className={LABEL}>CAU</label>
+            <Input
+              value={texto(conteudo.cau)}
+              disabled
+              className={INPUT_TRAVADO}
+              placeholder="Preenchimento manual"
+            />
+          </div>
+          <div className={CAMPO}>
+            <label className={LABEL}>CREA</label>
+            <Input
+              value={texto(conteudo.crea)}
+              disabled
+              className={INPUT_TRAVADO}
+              placeholder="Preenchimento manual"
+            />
+          </div>
+        </div>
+        <p className={APOIO}>
+          Puxadas do perfil quando existem. As vazias ficam para preenchimento manual.
+        </p>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-2 text-sm font-semibold text-foreground">Apresentação</legend>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className={CAMPO}>
+            <label htmlFor="avaliador-empresa" className={LABEL}>
+              Empresa
+            </label>
+            <Input
+              id="avaliador-empresa"
+              value={texto(conteudo.empresa)}
+              onChange={(e) => set('empresa', e.target.value)}
+              className={INPUT}
+            />
+          </div>
+          <div className={CAMPO}>
+            <label htmlFor="avaliador-site" className={LABEL}>
+              Site
+            </label>
+            <Input
+              id="avaliador-site"
+              value={texto(conteudo.site)}
+              onChange={(e) => set('site', e.target.value)}
+              className={INPUT}
+            />
+          </div>
+          <div className={CAMPO}>
+            <label htmlFor="avaliador-endereco" className={LABEL}>
+              Endereço
+            </label>
+            <Input
+              id="avaliador-endereco"
+              value={texto(conteudo.endereco)}
+              onChange={(e) => set('endereco', e.target.value)}
+              className={INPUT}
+            />
+          </div>
+          <div className={CAMPO}>
+            <label htmlFor="avaliador-comissao" className={LABEL}>
+              Comissão
+            </label>
+            <Input
+              id="avaliador-comissao"
+              value={texto(conteudo.comissao)}
+              onChange={(e) => set('comissao', e.target.value)}
+              className={INPUT}
+              placeholder="R$ ou %"
+            />
+          </div>
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="avaliador-bio" className={LABEL}>
+            Bio
+          </label>
+          <textarea
+            id="avaliador-bio"
+            value={texto(conteudo.bio)}
+            onChange={(e) => set('bio', e.target.value)}
+            rows={3}
+            className={TEXTAREA}
+          />
+        </div>
+      </fieldset>
+    </div>
+  );
+}
+
+export function LocalizacaoSecao({ conteudo, onChange }: SecaoProps) {
+  // Endereco do imovel, pre-preenchido e editavel. Autofill por CEP ao DIGITAR, com guarda por
+  // edicao do usuario: sem a guarda, o hook dispararia no mount sobre o CEP ja semeado e
+  // sobrescreveria o snapshot do imovel com dados do ViaCEP. No open mantem o endereco do
+  // imovel; ao digitar um CEP novo, preenche logradouro, bairro, cidade e UF.
+  const set = (campo: string, valor: string) => onChange({ ...conteudo, [campo]: valor });
+  const cepEditado = useRef(false);
+  const cepEstado = useCepAutofill(texto(conteudo.cep), (end) => {
+    if (!cepEditado.current) return;
+    onChange({
+      ...conteudo,
+      logradouro: end.logradouro,
+      bairro: end.bairro,
+      cidade: end.cidade,
+      uf: end.uf,
+    });
+  });
+  return (
+    <div className="flex flex-col gap-4">
+      <div className={CAIXA_INFO}>
+        Endereço do imóvel, pré-preenchido e editável. Digite um CEP para preencher o endereço.
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className={CAMPO}>
+          <label htmlFor="loc-cep" className={LABEL}>
+            CEP <Obrigatorio />
+          </label>
+          <Input
+            id="loc-cep"
+            value={texto(conteudo.cep)}
+            onChange={(e) => {
+              cepEditado.current = true;
+              set('cep', e.target.value);
+            }}
+            maxLength={9}
+            className={INPUT}
+          />
+          {cepEstado.carregando && <p className={APOIO}>Buscando endereço...</p>}
+          {cepEstado.erro && <p className="text-sm text-destructive">CEP não encontrado.</p>}
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="loc-logradouro" className={LABEL}>
+            Logradouro <Obrigatorio />
+          </label>
+          <Input
+            id="loc-logradouro"
+            value={texto(conteudo.logradouro)}
+            onChange={(e) => set('logradouro', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="loc-numero" className={LABEL}>
+            Número
+          </label>
+          <Input
+            id="loc-numero"
+            value={texto(conteudo.numero)}
+            onChange={(e) => set('numero', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="loc-complemento" className={LABEL}>
+            Complemento
+          </label>
+          <Input
+            id="loc-complemento"
+            value={texto(conteudo.complemento)}
+            onChange={(e) => set('complemento', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="loc-bairro" className={LABEL}>
+            Bairro
+          </label>
+          <Input
+            id="loc-bairro"
+            value={texto(conteudo.bairro)}
+            onChange={(e) => set('bairro', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="loc-cidade" className={LABEL}>
+            Cidade <Obrigatorio />
+          </label>
+          <Input
+            id="loc-cidade"
+            value={texto(conteudo.cidade)}
+            onChange={(e) => set('cidade', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="loc-uf" className={LABEL}>
+            UF <Obrigatorio />
+          </label>
+          <select
+            id="loc-uf"
+            value={texto(conteudo.uf)}
+            onChange={(e) => set('uf', e.target.value)}
+            className={SELECT}
+          >
+            <option value="">UF</option>
+            {UF_ESTADOS.map((uf) => (
+              <option key={uf} value={uf}>
+                {uf}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className={CAMPO}>
+        <label htmlFor="loc-descricao" className={LABEL}>
+          Descrição da localização
+        </label>
+        <textarea
+          id="loc-descricao"
+          value={texto(conteudo.descricao)}
+          onChange={(e) => set('descricao', e.target.value)}
+          rows={5}
+          className={TEXTAREA}
+          placeholder="Vizinhança, acesso, infraestrutura, pontos de referência..."
+        />
+      </div>
+    </div>
+  );
+}
+
+const TIPOS_DO_IMOVEL: { valor: string; rotulo: string }[] = [
+  { valor: 'apartamento', rotulo: 'Apartamento' },
+  { valor: 'casa', rotulo: 'Casa' },
+  { valor: 'casa_condominio', rotulo: 'Casa em condomínio' },
+  { valor: 'sobrado', rotulo: 'Sobrado' },
+  { valor: 'sobrado_condominio', rotulo: 'Sobrado em condomínio' },
+  { valor: 'outros', rotulo: 'Outros' },
+];
+
+// Compoe a descricao a partir dos campos, sem IA (fiel a origem). Pluraliza os detalhes.
+function comporDescricaoImovel(c: Record<string, unknown>): string {
+  const rotulo = TIPOS_DO_IMOVEL.find((t) => t.valor === texto(c.tipo))?.rotulo ?? 'Imóvel';
+  const base =
+    texto(c.tipo) === 'outros' && texto(c.tipo_outro)
+      ? `Imóvel tipo ${texto(c.tipo_outro)}`
+      : `Imóvel tipo ${rotulo}`;
+  const partes: string[] = [];
+  const q = texto(c.quartos);
+  if (q) partes.push(`${q} quarto${Number(q) > 1 ? 's' : ''}`);
+  const b = texto(c.banheiros);
+  if (b) partes.push(`${b} banheiro${Number(b) > 1 ? 's' : ''}`);
+  const s = texto(c.suites);
+  if (s) partes.push(`${s} suíte${Number(s) > 1 ? 's' : ''}`);
+  const v = texto(c.vagas);
+  if (v) partes.push(`${v} vaga${Number(v) > 1 ? 's' : ''} na garagem`);
+  return partes.length ? `${base}, ${partes.join(', ')}.` : `${base}.`;
+}
+
+export function DoImovelSecao({ conteudo, onChange }: SecaoProps) {
+  const set = (campo: string, valor: string) => onChange({ ...conteudo, [campo]: valor });
+  const tipo = texto(conteudo.tipo);
+  const numericos: [string, string][] = [
+    ['quartos', 'Quartos'],
+    ['banheiros', 'Banheiros'],
+    ['suites', 'Suítes'],
+    ['vagas', 'Vagas'],
+  ];
+  return (
+    <div className="flex flex-col gap-4">
+      <div className={CAIXA_INFO}>
+        Características do imóvel, pré-preenchidas do cadastro e editáveis. Congela nesta avaliação.
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className={CAMPO}>
+          <label htmlFor="imo-tipo" className={LABEL}>
+            Tipo <Obrigatorio />
+          </label>
+          <select
+            id="imo-tipo"
+            value={tipo}
+            onChange={(e) => set('tipo', e.target.value)}
+            className={SELECT}
+          >
+            {TIPOS_DO_IMOVEL.map((t) => (
+              <option key={t.valor} value={t.valor}>
+                {t.rotulo}
+              </option>
+            ))}
+          </select>
+        </div>
+        {tipo === 'outros' && (
+          <div className={CAMPO}>
+            <label htmlFor="imo-tipo-outro" className={LABEL}>
+              Especifique o tipo
+            </label>
+            <Input
+              id="imo-tipo-outro"
+              value={texto(conteudo.tipo_outro)}
+              onChange={(e) => set('tipo_outro', e.target.value)}
+              className={INPUT}
+            />
+          </div>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {numericos.map(([campo, rotulo]) => (
+          <div className={CAMPO} key={campo}>
+            <label htmlFor={`imo-${campo}`} className={LABEL}>
+              {rotulo}
+            </label>
+            <Input
+              id={`imo-${campo}`}
+              type="number"
+              value={texto(conteudo[campo])}
+              onChange={(e) => set(campo, e.target.value)}
+              className={INPUT}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className={CAMPO}>
+          <label htmlFor="imo-ano" className={LABEL}>
+            Ano de construção
+          </label>
+          <Input
+            id="imo-ano"
+            type="number"
+            value={texto(conteudo.ano_construcao)}
+            onChange={(e) => set('ano_construcao', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="imo-area-terreno" className={LABEL}>
+            Área do terreno (m²) <Obrigatorio />
+          </label>
+          <Input
+            id="imo-area-terreno"
+            type="number"
+            step="0.01"
+            value={texto(conteudo.area_terreno)}
+            onChange={(e) => set('area_terreno', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="imo-area-construida" className={LABEL}>
+            Área construída (m²) <Obrigatorio />
+          </label>
+          <Input
+            id="imo-area-construida"
+            type="number"
+            step="0.01"
+            value={texto(conteudo.area_construida)}
+            onChange={(e) => set('area_construida', e.target.value)}
+            className={INPUT}
+          />
+        </div>
+      </div>
+      <div className={CAMPO}>
+        <div className="flex items-center justify-between">
+          <label htmlFor="imo-descricao" className={LABEL}>
+            Descrição do imóvel <Obrigatorio />
+          </label>
+          <button
+            type="button"
+            onClick={() => set('descricao', comporDescricaoImovel(conteudo))}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            Gerar descrição
+          </button>
+        </div>
+        <textarea
+          id="imo-descricao"
+          value={texto(conteudo.descricao)}
+          onChange={(e) => set('descricao', e.target.value)}
+          rows={4}
+          className={TEXTAREA}
+        />
+      </div>
+      <div className={CAMPO}>
+        <label htmlFor="imo-medidas" className={LABEL}>
+          Medidas e confrontações
+        </label>
+        <textarea
+          id="imo-medidas"
+          value={texto(conteudo.medidas)}
+          onChange={(e) => set('medidas', e.target.value)}
+          rows={2}
+          className={TEXTAREA}
+        />
       </div>
     </div>
   );

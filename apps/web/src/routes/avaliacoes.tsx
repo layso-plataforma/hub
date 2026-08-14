@@ -5,6 +5,7 @@ import { ClipboardList, Plus } from 'lucide-react';
 import { Button } from '@layso/core-ui/button';
 import { Badge } from '@layso/core-ui/badge';
 import { avaliacoesQueryOptions, criarAvaliacao, fetchImoveis, queryKeys } from '../lib/queries';
+import { aplicarPrefill } from '../lib/prefill-avaliacao';
 import { situacaoAvaliacao } from '../lib/secoes-avaliacao';
 import { formatarData } from '../lib/imovel-format';
 
@@ -25,7 +26,12 @@ export function Avaliacoes() {
   const imoveis = imoveisData?.imoveis ?? [];
 
   const criar = useMutation({
-    mutationFn: (id: string) => criarAvaliacao(id),
+    mutationFn: async (id: string) => {
+      const novoId = await criarAvaliacao(id);
+      // Prefill de snapshot (Criterio 2). Best-effort: nunca lanca, nao derruba a criacao.
+      await aplicarPrefill(novoId, id);
+      return novoId;
+    },
     onSuccess: async (novoId) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.avaliacoes });
       navigate(`/avaliacoes/${novoId}`);

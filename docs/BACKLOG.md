@@ -33,6 +33,13 @@ O mockup de cadastro tem uma dropzone "Fotos do imóvel". Omitida por ora para n
 ### Cadastro mobile em stepper
 O cadastro mobile do mockup usa um stepper de três passos (Dados principais, Opcionais, Fotos) com "Salvar e continuar". Hoje o cadastro é desktop-first (mesmo formulário, responsivo simples). O stepper mobile é tela própria. Fonte: `docs/design/mockups/cadastro-mobile.webp`.
 
+## Perfil e conta (pós-Fase 1)
+
+### Tela de edição de perfil
+Não existe tela para o usuário editar o próprio perfil (`perfis`: nome, email, telefone, CRECI, CAU/CREA, avatar). O item "Configurações" do menu é stub (`app-layout.tsx`, `to: null`) e não há nenhum `update` em `perfis` no código, só leitura. Consequência prática: campos ausentes no perfil (ex: telefone null) só se preenchem hoje direto no Supabase.
+
+Surgiu no Lote 2a da avaliação: o Avaliador puxa telefone e credenciais do perfil; sem tela de perfil, o avaliador não tem onde cadastrar o que falta. Mitigado na seção (telefone destrava para preenchimento manual quando ausente), mas a origem do dado, o perfil, continua sem edição no app. Candidato para depois da Fase 1, quando houver módulo de conta/configurações. Estender `perfis` com CNAI e CAU/CREA separados (hoje só `creci` e `cau_crea` combinado) entra junto.
+
 ## Multi-organização (quando houver caso real de dois vínculos)
 
 ### Escopo das listagens por organização ativa

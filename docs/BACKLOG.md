@@ -48,3 +48,10 @@ Hoje a RLS filtra por **vínculo de membro**, não pela organização ativa. Um 
 Isto é **comportamento correto por design da Fase 0** (decisão tomada: "membro de várias orgs vê tudo junto"), não bug. Documentado aqui para não parecer bug quando o segundo vínculo real aparecer.
 
 Decisão de produto em aberto, a revisitar com caso real multi-org: vínculo múltiplo deve mesmo significar "ver tudo junto", ou a organização ativa deveria filtrar as listagens? Não decidir nem implementar sem esse caso real para testar.
+
+## Notas de método (lições de verificação)
+
+### Fórmula pura testada isolada não substitui teste do fluxo de UI
+Lote 3b.1 (Valores + calculadoras). O teste "diferencial" (minha porta vs cópia literal da origem) provou as fórmulas matematicamente corretas, número a número, e mesmo assim três bugs reais passaram: a máscara de moeda em centavos ("3500" virava "35,00"), o fator de área do Comparativo, e a regressão do autosave. Motivo: esses bugs só aparecem no fluxo real de digitação e importação, não na função pura chamada com valores já parseados.
+
+Limite do método, a valer para lotes futuros com calculadoras ou campos mascarados: a fórmula pura testada isoladamente não substitui o teste do fluxo completo de UI, digitar → mascarar → calcular → importar → gravar, especialmente em componentes com estado visual. Verificação sem sessão de agora em diante inclui digitação caractere a caractere no campo real e o import de ponta a ponta, não só o diferencial das funções.

@@ -4,6 +4,15 @@ import { Input } from '@layso/core-ui/input';
 import { useCepAutofill } from '@layso/core-ui/use-cep-autofill';
 import { UF_ESTADOS } from '../lib/imovel-format';
 import { applyCPFMask, applyDateMask, applyRGMask, isValidCPF } from '../lib/mascaras';
+import { applyCurrencyMask, formatarValor, normalizarMoeda } from '../lib/moeda';
+import {
+  areaParaNumero,
+  calcularComparativo,
+  calcularCub,
+  calcularMedia,
+  type ComparavelItem,
+  type ResultadoCub,
+} from '../lib/calc-avaliacao';
 import { GRAUS_FUNDAMENTACAO, SITUACOES_OCUPACAO } from '../lib/secoes-opcoes';
 
 // Componentes reais de secao (Lote 1 e Lote 2a). Controlados pelo editor: recebem o
@@ -15,6 +24,9 @@ import { GRAUS_FUNDAMENTACAO, SITUACOES_OCUPACAO } from '../lib/secoes-opcoes';
 export type SecaoProps = {
   conteudo: Record<string, unknown>;
   onChange: (conteudo: Record<string, unknown>) => void;
+  // Leitura read-only do conteudo (jsonb) de uma secao irma, dentro do editor. Congelamento
+  // acontece na gravacao da propria secao; isto le o draft da sessao, nao o banco ao vivo.
+  lerSecao?: (codigo: string) => Record<string, unknown> | undefined;
 };
 
 function texto(v: unknown): string {
@@ -1074,6 +1086,399 @@ export function JustificativaSecao({ conteudo, onChange }: SecaoProps) {
           className={TEXTAREA}
           placeholder="Critérios, amostragem de mercado, levantamento in loco, métodos aplicados..."
         />
+      </div>
+    </div>
+  );
+}
+
+// --- Lote 3b.1: Valores (hub) + calculadoras Comparativo e CUB ---
+
+const SELECT_CALC =
+  'h-10 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
+
+// Area do imovel avaliado nas calculadoras. Mesmo padrao do telefone do Avaliador: vem do
+// Do Imovel via cross-section e fica TRAVADA quando existe; se o Do Imovel nao tiver a area,
+// DESTRAVA para preenchimento manual, com aviso pendente. E obrigatoria para calcular.
+function CampoAreaImovel({
+  pendente,
+  areaSnapshot,
+  areaManual,
+  setAreaManual,
+}: {
+  pendente: boolean;
+  areaSnapshot: string;
+  areaManual: string;
+  setAreaManual: (v: string) => void;
+}) {
+  return (
+    <div className={CAMPO}>
+      <label className={LABEL}>
+        Área do imóvel avaliado (m²)
+        {pendente ? (
+          <>
+            {' '}
+            <Obrigatorio />
+          </>
+        ) : null}
+      </label>
+      {pendente ? (
+        <>
+          <Input
+            value={areaManual}
+            onChange={(e) => setAreaManual(e.target.value.replace(/[^\d,.]/g, ''))}
+            placeholder="m²"
+            inputMode="decimal"
+            className="h-10 sm:max-w-[220px]"
+          />
+          <p className={APOIO}>Área não encontrada em Do Imóvel. Preencha manualmente para calcular.</p>
+        </>
+      ) : (
+        <Input value={`${areaSnapshot} m²`} disabled className={`${INPUT_TRAVADO} sm:max-w-[220px]`} />
+      )}
+    </div>
+  );
+}
+
+function ComparativoCalc({
+  area,
+  areaManualInicial,
+  itensIniciais,
+  onImportar,
+}: {
+  area: string;
+  areaManualInicial: string;
+  itensIniciais: ComparavelItem[];
+  onImportar: (resultado: string, itens: ComparavelItem[], areaManual: string) => void;
+}) {
+  const [itens, setItens] = useState<ComparavelItem[]>(() => {
+    if (itensIniciais.length >= 3) return itensIniciais;
+    const faltam = 3 - itensIniciais.length;
+    return [...itensIniciais, ...Array.from({ length: faltam }, () => ({ price: '', sqm: '' }))];
+  });
+  // Area travada quando vem do Do Imovel; destrava (manual) quando ausente. Capturado no mount.
+  const [pendente] = useState(() => !area.trim());
+  const [areaManual, setAreaManual] = useState(() => areaManualInicial);
+  const areaEfetiva = pendente ? areaManual : area;
+  const temArea = areaParaNumero(areaEfetiva) > 0;
+  const calc = calcularComparativo(itens, areaEfetiva);
+  const setItem = (i: number, campo: 'price' | 'sqm', v: string) =>
+    setItens(
+      itens.map((it, idx) =>
+        idx === i
+          ? { ...it, [campo]: campo === 'price' ? applyCurrencyMask(v) : v.replace(/[^\d,.]/g, '') }
+          : it,
+      ),
+    );
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/40 p-3">
+      <p className={APOIO}>
+        Mínimo 3, máximo 10 comparáveis. O preço médio por m² dos comparáveis é aplicado à área do
+        imóvel avaliado, não à área dos comparáveis.
+      </p>
+      {itens.map((it, i) => (
+        <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+          <Input
+            value={it.price}
+            onChange={(e) => setItem(i, 'price', e.target.value)}
+            onBlur={(e) =>
+              setItens(
+                itens.map((it2, idx) =>
+                  idx === i ? { ...it2, price: normalizarMoeda(e.target.value) } : it2,
+                ),
+              )
+            }
+            placeholder={`Preço ${i + 1}`}
+            className="h-10"
+          />
+          <Input
+            value={it.sqm}
+            onChange={(e) => setItem(i, 'sqm', e.target.value)}
+            placeholder={`m² ${i + 1}`}
+            inputMode="decimal"
+            className="h-10"
+          />
+          <button
+            type="button"
+            onClick={() => itens.length > 3 && setItens(itens.filter((_, idx) => idx !== i))}
+            disabled={itens.length <= 3}
+            aria-label="Remover comparável"
+            className="px-1 text-muted-foreground hover:text-destructive disabled:opacity-30"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => itens.length < 10 && setItens([...itens, { price: '', sqm: '' }])}
+        disabled={itens.length >= 10}
+        className="self-start text-sm font-medium text-primary hover:underline disabled:opacity-40"
+      >
+        + Adicionar comparável
+      </button>
+      <CampoAreaImovel
+        pendente={pendente}
+        areaSnapshot={area}
+        areaManual={areaManual}
+        setAreaManual={setAreaManual}
+      />
+      {calc.validos >= 3 && temArea ? (
+        <div className="flex flex-col gap-2 rounded-md bg-background px-3 py-2 text-sm">
+          <span className="text-muted-foreground">
+            {formatarValor(calc.avgPricePerSqm)}/m² × {areaEfetiva || '0'} m² (área do imóvel) ={' '}
+            <strong className="text-foreground">R$ {calc.resultado}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => onImportar(calc.resultado, itens, pendente ? areaManual : '')}
+            className="self-start text-sm font-medium text-primary hover:underline"
+          >
+            Importar para venda
+          </button>
+        </div>
+      ) : (
+        <p className={APOIO}>
+          {calc.validos < 3
+            ? 'Preencha ao menos 3 comparáveis (preço e m²).'
+            : 'Informe a área do imóvel avaliado para calcular.'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+type CubInputs = { cub: string; area: string; land_price: string; uf: string };
+
+function CubCalc({
+  area,
+  uf,
+  inputsIniciais,
+  onImportar,
+}: {
+  area: string;
+  uf: string;
+  inputsIniciais: Partial<CubInputs>;
+  onImportar: (calc: ResultadoCub, inputs: CubInputs) => void;
+}) {
+  const [cub, setCub] = useState(() => texto(inputsIniciais.cub));
+  const [areaCub, setAreaCub] = useState(() => texto(inputsIniciais.area) || area);
+  const [land, setLand] = useState(() => texto(inputsIniciais.land_price));
+  const [ufSel, setUfSel] = useState(() => texto(inputsIniciais.uf) || uf);
+  // Metragem do CUB e parametro do metodo, SEMPRE editavel (fiel a origem), pre-preenchida do
+  // Do Imovel. Diferente do Comparativo, onde a area do imovel trava por consistencia entre secoes.
+  const temArea = areaParaNumero(areaCub) > 0;
+  const calc = calcularCub(cub, areaCub, land);
+  const podeImportar = Boolean(cub && land && temArea);
+  const buscaCub = `https://www.google.com/search?q=${encodeURIComponent(`Sinduscon CUB ${ufSel}`)}`;
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/40 p-3">
+      <p className={APOIO}>
+        Valor = (CUB × m²) + terreno. Não há base de CUB automática; escolha o estado e informe o
+        CUB do mês.
+      </p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <select
+          value={ufSel}
+          onChange={(e) => setUfSel(e.target.value)}
+          aria-label="UF do CUB"
+          className={SELECT_CALC}
+        >
+          <option value="">UF</option>
+          {UF_ESTADOS.map((u) => (
+            <option key={u} value={u}>
+              {u}
+            </option>
+          ))}
+        </select>
+        <Input
+          value={cub}
+          onChange={(e) => setCub(applyCurrencyMask(e.target.value))}
+          onBlur={(e) => setCub(normalizarMoeda(e.target.value))}
+          placeholder="CUB (R$)"
+          className="h-10"
+        />
+        <Input
+          value={areaCub}
+          onChange={(e) => setAreaCub(e.target.value.replace(/[^\d,.]/g, ''))}
+          placeholder="Metragem (m²)"
+          inputMode="decimal"
+          className="h-10"
+        />
+        <Input
+          value={land}
+          onChange={(e) => setLand(applyCurrencyMask(e.target.value))}
+          onBlur={(e) => setLand(normalizarMoeda(e.target.value))}
+          placeholder="Terreno (R$)"
+          className="h-10"
+        />
+      </div>
+      <a
+        href={buscaCub}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="self-start text-sm font-medium text-primary hover:underline"
+      >
+        Buscar CUB do Sinduscon{ufSel ? ` (${ufSel})` : ''}
+      </a>
+      {podeImportar ? (
+        <div className="flex flex-col gap-2 rounded-md bg-background px-3 py-2 text-sm">
+          <span className="text-muted-foreground">
+            (CUB × {areaCub || '0'} m²) {formatarValor(calc.valorBenfeitorias)} + terreno{' '}
+            {formatarValor(calc.valorTerreno)} = <strong className="text-foreground">R$ {calc.resultado}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => onImportar(calc, { cub, area: areaCub, land_price: land, uf: ufSel })}
+            className="self-start text-sm font-medium text-primary hover:underline"
+          >
+            Importar para venda
+          </button>
+        </div>
+      ) : (
+        <p className={APOIO}>
+          {!temArea
+            ? 'Informe a área do imóvel avaliado para calcular.'
+            : 'Preencha CUB e terreno para calcular.'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function ValoresSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
+  const area = texto(lerSecao?.('do_imovel')?.area_construida);
+  const uf = texto(lerSecao?.('localizacao')?.uf);
+  const [calcAberta, setCalcAberta] = useState<'comparativo' | 'cub' | null>(null);
+
+  // Atualiza campo(s) de metodo e recalcula as medias na hora (nao em useEffect).
+  const atualizar = (patch: Record<string, unknown>) => {
+    const novo = { ...conteudo, ...patch };
+    novo.valor_medio = calcularMedia([
+      texto(novo.valor_comparativo),
+      texto(novo.valor_evolutivo),
+      texto(novo.valor_capitalizacao),
+    ]);
+    novo.aluguel_medio = calcularMedia([
+      texto(novo.aluguel_comparativo),
+      texto(novo.aluguel_evolutivo),
+      texto(novo.aluguel_capitalizacao),
+    ]);
+    onChange(novo);
+  };
+
+  const comparativoItens = Array.isArray(conteudo.comparativo_itens)
+    ? (conteudo.comparativo_itens as ComparavelItem[])
+    : [];
+  const cubInputs =
+    conteudo.cub_inputs && typeof conteudo.cub_inputs === 'object'
+      ? (conteudo.cub_inputs as Partial<CubInputs>)
+      : {};
+
+  const campoMoeda = (chave: string, rotulo: string, id: string) => (
+    <div className={CAMPO}>
+      <label htmlFor={id} className={LABEL}>
+        {rotulo}
+      </label>
+      <Input
+        id={id}
+        value={texto(conteudo[chave])}
+        onChange={(e) => atualizar({ [chave]: applyCurrencyMask(e.target.value) })}
+        onBlur={(e) => atualizar({ [chave]: normalizarMoeda(e.target.value) })}
+        placeholder="R$ 0,00"
+        className={INPUT}
+      />
+    </div>
+  );
+
+  const toggle = (qual: 'comparativo' | 'cub') => (
+    <button
+      type="button"
+      onClick={() => setCalcAberta(calcAberta === qual ? null : qual)}
+      className="text-sm font-medium text-primary hover:underline"
+    >
+      {calcAberta === qual ? 'Fechar calculadora' : 'Abrir calculadora'}
+    </button>
+  );
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className={CAIXA_INFO}>
+        Valores por método. As calculadoras estimam o valor e importam para o campo de venda; o
+        valor médio é a média dos métodos preenchidos.
+      </div>
+
+      <fieldset className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <legend className="text-sm font-semibold text-foreground">Método Comparativo Direto</legend>
+          {toggle('comparativo')}
+        </div>
+        {calcAberta === 'comparativo' && (
+          <ComparativoCalc
+            area={area}
+            areaManualInicial={texto(conteudo.comparativo_area)}
+            itensIniciais={comparativoItens}
+            onImportar={(resultado, itens, areaManual) => {
+              atualizar({
+                valor_comparativo: resultado,
+                comparativo_itens: itens,
+                comparativo_area: areaManual,
+              });
+              setCalcAberta(null);
+            }}
+          />
+        )}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {campoMoeda('valor_comparativo', 'Valor de venda', 'val-comparativo')}
+          {campoMoeda('aluguel_comparativo', 'Valor de aluguel', 'alu-comparativo')}
+        </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <legend className="text-sm font-semibold text-foreground">Método Evolutivo (CUB)</legend>
+          {toggle('cub')}
+        </div>
+        {calcAberta === 'cub' && (
+          <CubCalc
+            area={area}
+            uf={uf}
+            inputsIniciais={cubInputs}
+            onImportar={(calc, inputs) => {
+              atualizar({
+                valor_evolutivo: calc.resultado,
+                valor_terreno: calc.valorTerreno,
+                valor_benfeitorias: calc.valorBenfeitorias,
+                cub_inputs: inputs,
+              });
+              setCalcAberta(null);
+            }}
+          />
+        )}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {campoMoeda('valor_evolutivo', 'Valor de venda', 'val-evolutivo')}
+          {campoMoeda('aluguel_evolutivo', 'Valor de aluguel', 'alu-evolutivo')}
+        </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-sm font-semibold text-foreground">
+          Método da Capitalização da Renda
+        </legend>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {campoMoeda('valor_capitalizacao', 'Valor de venda', 'val-capitalizacao')}
+          {campoMoeda('aluguel_capitalizacao', 'Valor de aluguel', 'alu-capitalizacao')}
+        </div>
+      </fieldset>
+
+      <div className="grid grid-cols-1 gap-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-2">
+        <div className={CAMPO}>
+          <label className={LABEL}>Valor médio de venda</label>
+          <Input value={texto(conteudo.valor_medio)} disabled className={INPUT_TRAVADO} placeholder="R$ 0,00" />
+        </div>
+        <div className={CAMPO}>
+          <label className={LABEL}>Valor médio de aluguel</label>
+          <Input value={texto(conteudo.aluguel_medio)} disabled className={INPUT_TRAVADO} placeholder="R$ 0,00" />
+        </div>
       </div>
     </div>
   );

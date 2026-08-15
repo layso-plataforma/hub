@@ -3,6 +3,7 @@
 // registro (check da sidebar) e o prefill de criacao usem a MESMA regra, sem divergir.
 
 import { isValidCPF, isValidFullName } from './mascaras';
+import { currencyToNumber } from './moeda';
 
 type Conteudo = Record<string, unknown>;
 
@@ -48,3 +49,7 @@ export const validarVistoria = (c: Conteudo): boolean =>
 export const validarFatores = (c: Conteudo): boolean =>
   temFator(c.valorizacao) || temFator(c.depreciacao);
 export const validarJustificativa = (c: Conteudo): boolean => preenchido(c.grau_fundamentacao);
+
+// Lote 3b. concluida = tem ao menos um valor de metodo (valorMedio > 0).
+export const validarValores = (c: Conteudo): boolean =>
+  currencyToNumber(typeof c.valor_medio === 'string' ? c.valor_medio : '') > 0;

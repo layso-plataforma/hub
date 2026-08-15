@@ -98,8 +98,10 @@ function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avalia
             : old,
         );
         setStatus('salvo');
-      } catch {
+      } catch (e) {
+        // Nao engolir o erro em silencio: logar a causa real (status, mensagem, hint do PostgREST).
         // Falha nao descarta o rascunho: fica em drafts, e reenvia na proxima edicao ou no botao.
+        console.error(`Falha ao salvar a secao "${codigo}":`, e);
         setStatus('erro');
       }
     },
@@ -227,6 +229,7 @@ function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avalia
             <def.Componente
               conteudo={draftAtivo.conteudo}
               onChange={(novo) => editar(secaoAtiva, { conteudo: novo })}
+              lerSecao={(codigo) => drafts[codigo]?.conteudo}
             />
           ) : (
             <>

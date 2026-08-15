@@ -10,6 +10,7 @@ import {
   ObjetoSecao,
   SituacaoDocumentalSecao,
   SolicitanteSecao,
+  ValoresSecao,
   VistoriaSecao,
   type SecaoProps,
 } from '../components/avaliacao-secoes';
@@ -25,6 +26,7 @@ import {
   validarObjeto,
   validarSituacaoDocumental,
   validarSolicitante,
+  validarValores,
   validarVistoria,
 } from './secoes-validacao';
 import { dataParaIso } from './mascaras';
@@ -94,5 +96,15 @@ export const COMPONENTES_SECAO: Record<string, SecaoDef> = {
     validar: validarJustificativa,
     // Rotulo do grau -> smallint 1/2/3. Vazio/invalido grava null.
     colunaPromovida: (c) => ({ grau_fundamentacao: grauFundamentacaoNumero(c.grau_fundamentacao) }),
+  },
+  // Lote 3b.1 (engine numerica: Valores + Comparativo + CUB)
+  valores: {
+    Componente: ValoresSecao,
+    validar: validarValores,
+    // Decomposicao do CUB. valor_locacao_sugerido (aluguelMedio) entra no 3b.2.
+    colunaPromovida: (c) => ({
+      valor_terreno: typeof c.valor_terreno === 'number' ? c.valor_terreno : null,
+      valor_benfeitorias: typeof c.valor_benfeitorias === 'number' ? c.valor_benfeitorias : null,
+    }),
   },
 };

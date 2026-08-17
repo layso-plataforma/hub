@@ -9,3 +9,4 @@ export type {
 } from './modelo';
 export { montarDocumentoAvaliacao } from './montar-avaliacao';
 export { renderizarPdf } from './render-pdf';
+export { renderizarDocx } from './render-docx';

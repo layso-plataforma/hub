@@ -16,10 +16,15 @@ export function proximaVersaoDocumento(anexos: Array<{ metadados: unknown }>): n
   return versoes.length === 0 ? 1 : Math.max(...versoes) + 1;
 }
 
-// Caminho do documento no bucket avaliacoes: {org}/{aval}/documento-v{n}.pdf. Primeiro segmento e
-// a org (a RLS do Storage extrai dali), como as fotos.
-export function caminhoDocumento(organizacaoId: string, avaliacaoId: string, versao: number): string {
-  return `${organizacaoId}/${avaliacaoId}/documento-v${versao}.pdf`;
+// Caminho do documento no bucket avaliacoes: {org}/{aval}/documento-v{n}.{ext}. Primeiro segmento
+// e a org (a RLS do Storage extrai dali), como as fotos. PDF e DOCX da mesma versao coexistem.
+export function caminhoDocumento(
+  organizacaoId: string,
+  avaliacaoId: string,
+  versao: number,
+  ext: 'pdf' | 'docx',
+): string {
+  return `${organizacaoId}/${avaliacaoId}/documento-v${versao}.${ext}`;
 }
 
 export type ColunasAvaliacao = {

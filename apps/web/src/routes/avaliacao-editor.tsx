@@ -467,26 +467,38 @@ function PainelDocumentos({ avaliacaoId }: { avaliacaoId: string }) {
         <p className="text-sm text-muted-foreground">Nenhum documento gerado ainda.</p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {docs.map((d) => (
-            <li
-              key={d.id}
-              className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm"
-            >
-              <span className="flex items-center gap-2 text-foreground">
-                <FileText className="size-4 text-muted-foreground" />
-                Versão {d.versao}
-                {d.versao === oficial ? <Badge variant="success">Oficial</Badge> : null}
-              </span>
-              <a
-                href={d.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-primary hover:underline"
-              >
-                Abrir
-              </a>
-            </li>
-          ))}
+          {[...new Set(docs.map((d) => d.versao))]
+            .sort((a, b) => b - a)
+            .map((v) => {
+              const arquivos = docs
+                .filter((d) => d.versao === v)
+                .sort((a, b) => a.formato.localeCompare(b.formato));
+              return (
+                <li
+                  key={v}
+                  className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm"
+                >
+                  <span className="flex items-center gap-2 text-foreground">
+                    <FileText className="size-4 text-muted-foreground" />
+                    Versão {v}
+                    {v === oficial ? <Badge variant="success">Oficial</Badge> : null}
+                  </span>
+                  <span className="flex items-center gap-3">
+                    {arquivos.map((a) => (
+                      <a
+                        key={a.id}
+                        href={a.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {a.formato.toUpperCase()}
+                      </a>
+                    ))}
+                  </span>
+                </li>
+              );
+            })}
         </ul>
       )}
     </div>

@@ -362,6 +362,7 @@ export async function atualizarLegendaFoto(anexoId: string, legenda: string): Pr
 export type DocumentoAvaliacao = {
   id: string;
   versao: number;
+  formato: string;
   criado_em: string;
   url: string;
 };
@@ -398,7 +399,7 @@ export async function listarDocumentos(avaliacaoId: string): Promise<DocumentoAv
   const linhas = (data ?? []) as unknown as Array<{
     id: string;
     caminho_storage: string;
-    metadados: { versao?: number } | null;
+    metadados: { versao?: number; formato?: string } | null;
     criado_em: string;
   }>;
   if (linhas.length === 0) return [];
@@ -410,6 +411,7 @@ export async function listarDocumentos(avaliacaoId: string): Promise<DocumentoAv
   return linhas.map((l) => ({
     id: l.id,
     versao: typeof l.metadados?.versao === 'number' ? l.metadados.versao : 0,
+    formato: typeof l.metadados?.formato === 'string' ? l.metadados.formato : 'pdf',
     criado_em: l.criado_em,
     url: urlPorCaminho.get(l.caminho_storage) ?? '',
   }));

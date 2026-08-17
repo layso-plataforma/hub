@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { montarDocumentoAvaliacao, renderizarPdf, type Marca } from '@layso/core-docs';
+import { montarDocumentoAvaliacao, renderizarDocx, renderizarPdf, type Marca } from '@layso/core-docs';
 import {
   caminhoDocumento,
   montarDadosAvaliacao,
@@ -177,11 +177,12 @@ app.post('/avaliacoes/:id/documento', async (c) => {
     logo: null,
   };
 
-  // Monta e renderiza pelo core-docs.
-  const dados = montarDadosAvaliacao(cab, secoes, fotos, marca);
-  const pdf = await renderizarPdf(montarDocumentoAvaliacao(dados));
+  // Monta uma vez, renderiza os DOIS formatos do mesmo modelo (D6: modelo intermediario).
+  const modelo = montarDocumentoAvaliacao(montarDadosAvaliacao(cab, secoes, fotos, marca));
+  const pdf = await renderizarPdf(modelo);
+  const docx = await renderizarDocx(modelo);
 
-  // Versao (Opcao 2): maior metadados.versao + 1.
+  // Versao (Opcao 2): maior metadados.versao + 1. Mesma versao cobre PDF e DOCX.
   const { data: docsExistentes } = await supabase
     .from('avaliacao_anexos')
     .select('metadados')
@@ -189,43 +190,49 @@ app.post('/avaliacoes/:id/documento', async (c) => {
     .eq('tipo', 'documento')
     .is('excluido_em', null);
   const versao = proximaVersaoDocumento((docsExistentes ?? []) as Array<{ metadados: unknown }>);
-  const caminho = caminhoDocumento(cab.organizacao_id, avaliacaoId, versao);
 
-  const { error: upErr } = await supabase.storage
-    .from(BUCKET_AVALIACOES)
-    .upload(caminho, pdf, { contentType: 'application/pdf', upsert: false });
-  if (upErr) return c.json({ error: `Falha no upload: ${upErr.message}` }, 500);
+  const arquivos = [
+    { ext: 'pdf' as const, bytes: pdf, mime: 'application/pdf' },
+    {
+      ext: 'docx' as const,
+      bytes: docx,
+      mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    },
+  ].map((f) => ({ ...f, caminho: caminhoDocumento(cab.organizacao_id, avaliacaoId, versao, f.ext) }));
 
-  const { data: anexo, error: insErr } = await supabase
-    .from('avaliacao_anexos')
-    .insert({
+  // Sobe os dois objetos; se um falha, remove os ja subidos.
+  const subidos: string[] = [];
+  for (const a of arquivos) {
+    const { error: upErr } = await supabase.storage
+      .from(BUCKET_AVALIACOES)
+      .upload(a.caminho, a.bytes, { contentType: a.mime, upsert: false });
+    if (upErr) {
+      if (subidos.length) await supabase.storage.from(BUCKET_AVALIACOES).remove(subidos);
+      return c.json({ error: `Falha no upload (${a.ext}): ${upErr.message}` }, 500);
+    }
+    subidos.push(a.caminho);
+  }
+
+  // Insere os dois anexos numa so chamada (atomico: os dois ou nenhum).
+  const { error: insErr } = await supabase.from('avaliacao_anexos').insert(
+    arquivos.map((a) => ({
       organizacao_id: cab.organizacao_id,
       avaliacao_id: avaliacaoId,
       tipo: 'documento',
-      caminho_storage: caminho,
-      nome_original: `documento-v${versao}.pdf`,
+      caminho_storage: a.caminho,
+      nome_original: `documento-v${versao}.${a.ext}`,
       ordem: versao,
-      metadados: { versao },
-    } as never)
-    .select('id')
-    .single();
+      metadados: { versao, formato: a.ext },
+    })) as never,
+  );
   if (insErr) {
-    await supabase.storage.from(BUCKET_AVALIACOES).remove([caminho]);
+    await supabase.storage.from(BUCKET_AVALIACOES).remove(subidos);
     return c.json({ error: insErr.message }, 400);
   }
 
-  // Hash de integridade do documento gerado (avaliacoes.hash_documento).
+  // Hash de integridade, do PDF (a peca canonica).
   const hash = createHash('sha256').update(pdf).digest('hex');
   await supabase.from('avaliacoes').update({ hash_documento: hash } as never).eq('id', avaliacaoId);
 
-  const { data: assinada } = await supabase.storage
-    .from(BUCKET_AVALIACOES)
-    .createSignedUrl(caminho, 3600);
-
-  return c.json({
-    anexo_id: (anexo as { id: string }).id,
-    versao,
-    caminho,
-    url: assinada?.signedUrl ?? null,
-  });
+  return c.json({ versao });
 });

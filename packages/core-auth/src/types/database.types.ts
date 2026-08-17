@@ -3208,10 +3208,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      concluir_avaliacao: {
+        Args: { p_avaliacao_id: string }
+        Returns: undefined
+      }
       criar_avaliacao: { Args: { p_imovel_id: string }; Returns: string }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       definir_org_ativa: {
         Args: { p_organizacao_id: string }
+        Returns: undefined
+      }
+      reabrir_avaliacao: {
+        Args: { p_avaliacao_id: string }
         Returns: undefined
       }
     }

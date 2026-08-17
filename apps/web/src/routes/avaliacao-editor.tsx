@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft, Check, Lock } from 'lucide-react';
 import { Button } from '@layso/core-ui/button';
 import { Badge } from '@layso/core-ui/badge';
 import { cn } from '@layso/core-ui/utils';
 import {
   atualizarAvaliacao,
+  concluirAvaliacao,
   fetchAvaliacao,
   queryKeys,
+  reabrirAvaliacao,
   salvarSecao,
   type AvaliacaoDetalhe,
 } from '../lib/queries';
@@ -60,11 +62,20 @@ function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avalia
   );
   const [secaoAtiva, setSecaoAtiva] = useState(secoes[0]!.codigo_secao);
   const [status, setStatus] = useState<Status>('idle');
+  const [acaoStatus, setAcaoStatus] = useState<'idle' | 'processando' | 'erro'>('idle');
+  const [acaoErro, setAcaoErro] = useState('');
+  const [confirmandoReabrir, setConfirmandoReabrir] = useState(false);
+
+  // Documento concluido e bloqueado: editor em modo leitura. A trava real e o trigger no banco
+  // (0008); aqui e UX, para nao disparar autosave que bateria no trigger.
+  const bloqueada = aval.bloqueada_em != null;
 
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
   const secaoAtivaRef = useRef(secaoAtiva);
   secaoAtivaRef.current = secaoAtiva;
+  const bloqueadaRef = useRef(bloqueada);
+  bloqueadaRef.current = bloqueada;
   const sujas = useRef<Set<string>>(new Set());
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -110,6 +121,7 @@ function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avalia
 
   const editar = useCallback(
     (codigo: string, patch: Partial<Draft>) => {
+      if (bloqueadaRef.current) return; // documento bloqueado: sem edicao nem autosave.
       setDrafts((prev) => ({ ...prev, [codigo]: { ...prev[codigo]!, ...patch } }));
       sujas.current.add(codigo);
       setStatus('idle');
@@ -129,6 +141,47 @@ function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avalia
     },
     [salvar],
   );
+
+  // Finalizar: flush das pendencias (a coluna concluida persistida e o gate no banco), chama a
+  // RPC, e recarrega para o cache pegar situacao/bloqueada_em novos (entra em modo leitura).
+  const finalizar = async () => {
+    setAcaoStatus('processando');
+    setAcaoErro('');
+    try {
+      clearTimeout(timer.current);
+      // Re-sincroniza a coluna concluida com a validacao atual antes do gate da RPC. O gate le a
+      // coluna persistida (SQL nao roda o validar, que e JS), entao uma linha antiga salva por um
+      // caminho que nao derivava concluida ficaria stale=false e travaria o Finalizar. Aqui
+      // marcamos para re-salvar toda secao cuja UI-concluida discorda do que esta no banco, mais
+      // as secoes sujas desta sessao. O salvarSecao grava concluida=validar(conteudo), curando.
+      const paraSalvar = new Set(sujas.current);
+      for (const s of secoes) {
+        const uiConcluida = ehConcluida(s.codigo_secao, draftsRef.current[s.codigo_secao], s.concluida);
+        if (uiConcluida !== s.concluida) paraSalvar.add(s.codigo_secao);
+      }
+      await Promise.all([...paraSalvar].map((c) => salvar(c)));
+      await concluirAvaliacao(avaliacaoId);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.avaliacao(avaliacaoId) });
+      setAcaoStatus('idle');
+    } catch (e) {
+      setAcaoErro(e instanceof Error ? e.message : 'Falha ao finalizar.');
+      setAcaoStatus('erro');
+    }
+  };
+
+  const reabrir = async () => {
+    setAcaoStatus('processando');
+    setAcaoErro('');
+    try {
+      await reabrirAvaliacao(avaliacaoId);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.avaliacao(avaliacaoId) });
+      setConfirmandoReabrir(false);
+      setAcaoStatus('idle');
+    } catch (e) {
+      setAcaoErro(e instanceof Error ? e.message : 'Falha ao reabrir.');
+      setAcaoStatus('erro');
+    }
+  };
 
   useEffect(() => {
     const pendentes = sujas.current;
@@ -155,26 +208,93 @@ function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avalia
   const anotacoes =
     typeof draftAtivo.conteudo.anotacoes === 'string' ? (draftAtivo.conteudo.anotacoes as string) : '';
 
+  // Gate do Finalizar: seções ainda não concluídas (mesma regra derivada de validar).
+  const pendentes = secoes.filter(
+    (s) => !ehConcluida(s.codigo_secao, drafts[s.codigo_secao], s.concluida),
+  );
+
   return (
     <div className="flex flex-col gap-6">
       {/* Cabecalho */}
-      <div className="flex items-start gap-3">
-        <Button asChild variant="outline" size="icon" className="size-9 shrink-0">
-          <Link to="/avaliacoes" aria-label="Voltar">
-            <ArrowLeft className="size-4" />
-          </Link>
-        </Button>
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{aval.numero}</h1>
-            <Badge variant={sit.variante}>{sit.rotulo}</Badge>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <Button asChild variant="outline" size="icon" className="size-9 shrink-0">
+            <Link to="/avaliacoes" aria-label="Voltar">
+              <ArrowLeft className="size-4" />
+            </Link>
+          </Button>
+          <div>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">{aval.numero}</h1>
+              <Badge variant={sit.variante}>{sit.rotulo}</Badge>
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Imóvel {aval.imoveis?.codigo_interno ?? '—'}
+              {aval.imoveis?.titulo ? ` — ${aval.imoveis.titulo}` : ''}
+            </p>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Imóvel {aval.imoveis?.codigo_interno ?? '—'}
-            {aval.imoveis?.titulo ? ` — ${aval.imoveis.titulo}` : ''}
-          </p>
+        </div>
+
+        {/* Acao de documento: Finalizar (editavel) ou Reabrir (bloqueada). */}
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {bloqueada ? (
+            confirmandoReabrir ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Reabrir documento concluído?</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmandoReabrir(false)}
+                  className="h-8"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => void reabrir()}
+                  disabled={acaoStatus === 'processando'}
+                  className="h-8"
+                >
+                  {acaoStatus === 'processando' ? 'Reabrindo…' : 'Confirmar'}
+                </Button>
+              </div>
+            ) : (
+              <Button variant="outline" onClick={() => setConfirmandoReabrir(true)} className="h-10">
+                Reabrir
+              </Button>
+            )
+          ) : (
+            <>
+              <Button
+                onClick={() => void finalizar()}
+                disabled={pendentes.length > 0 || acaoStatus === 'processando'}
+                className="h-10"
+              >
+                {acaoStatus === 'processando' ? 'Finalizando…' : 'Finalizar avaliação'}
+              </Button>
+              {pendentes.length > 0 ? (
+                <p className="max-w-[300px] text-right text-xs text-muted-foreground">
+                  Faltam {pendentes.length}:{' '}
+                  {pendentes.map((s) => tituloSecao(s.codigo_secao)).join(', ')}
+                </p>
+              ) : null}
+            </>
+          )}
         </div>
       </div>
+
+      {acaoStatus === 'erro' ? (
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
+          {acaoErro}
+        </div>
+      ) : null}
+
+      {bloqueada ? (
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
+          <Lock className="size-4 shrink-0" />
+          Avaliação concluída e bloqueada, em modo leitura. Reabra para editar.
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         {/* Navegacao das secoes */}
@@ -225,57 +345,64 @@ function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avalia
             )}
           </div>
 
-          {def ? (
-            <def.Componente
-              conteudo={draftAtivo.conteudo}
-              onChange={(novo) => editar(secaoAtiva, { conteudo: novo })}
-              lerSecao={(codigo) => drafts[codigo]?.conteudo}
-            />
-          ) : (
-            <>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="anotacoes" className="text-sm font-medium text-foreground">
-                  Anotações (rascunho)
+          <fieldset
+            disabled={bloqueada}
+            className={cn('flex min-w-0 flex-col gap-4 border-0 p-0', bloqueada && 'opacity-75')}
+          >
+            {def ? (
+              <def.Componente
+                conteudo={draftAtivo.conteudo}
+                onChange={(novo) => editar(secaoAtiva, { conteudo: novo })}
+                lerSecao={(codigo) => drafts[codigo]?.conteudo}
+              />
+            ) : (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="anotacoes" className="text-sm font-medium text-foreground">
+                    Anotações (rascunho)
+                  </label>
+                  <textarea
+                    id="anotacoes"
+                    value={anotacoes}
+                    onChange={(e) =>
+                      editar(secaoAtiva, { conteudo: { ...draftAtivo.conteudo, anotacoes: e.target.value } })
+                    }
+                    rows={6}
+                    placeholder="Digite e o texto é salvo sozinho após 1 segundo. Nada se perde ao trocar de seção."
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                </div>
+                <label className="flex items-center gap-2 text-sm text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={draftAtivo.concluida}
+                    onChange={(e) => editar(secaoAtiva, { concluida: e.target.checked })}
+                    className="size-4 rounded border-input accent-primary"
+                  />
+                  Marcar como concluída
+                  <span className="text-xs text-muted-foreground">(manual, provisório)</span>
                 </label>
-                <textarea
-                  id="anotacoes"
-                  value={anotacoes}
-                  onChange={(e) =>
-                    editar(secaoAtiva, { conteudo: { ...draftAtivo.conteudo, anotacoes: e.target.value } })
-                  }
-                  rows={6}
-                  placeholder="Digite e o texto é salvo sozinho após 1 segundo. Nada se perde ao trocar de seção."
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                />
-              </div>
-              <label className="flex items-center gap-2 text-sm text-foreground">
-                <input
-                  type="checkbox"
-                  checked={draftAtivo.concluida}
-                  onChange={(e) => editar(secaoAtiva, { concluida: e.target.checked })}
-                  className="size-4 rounded border-input accent-primary"
-                />
-                Marcar como concluída
-                <span className="text-xs text-muted-foreground">(manual, provisório)</span>
-              </label>
-              <p className="-mt-2 text-xs text-muted-foreground">
-                Provisório: na versão final, a conclusão vem da validação dos campos obrigatórios da
-                seção, não deste checkbox.
-              </p>
-            </>
-          )}
+                <p className="-mt-2 text-xs text-muted-foreground">
+                  Provisório: na versão final, a conclusão vem da validação dos campos obrigatórios da
+                  seção, não deste checkbox.
+                </p>
+              </>
+            )}
+          </fieldset>
 
-          <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              onClick={() => void salvar(secaoAtiva)}
-              disabled={status === 'salvando'}
-              className="h-10"
-            >
-              Salvar agora
-            </Button>
-            <StatusAutosave status={status} />
-          </div>
+          {!bloqueada ? (
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                onClick={() => void salvar(secaoAtiva)}
+                disabled={status === 'salvando'}
+                className="h-10"
+              >
+                Salvar agora
+              </Button>
+              <StatusAutosave status={status} />
+            </div>
+          ) : null}
         </section>
       </div>
     </div>

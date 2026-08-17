@@ -238,6 +238,7 @@ export type AvaliacaoDetalhe = {
   id: string;
   numero: string;
   situacao: string;
+  bloqueada_em: string | null;
   imovel_id: string;
   imoveis: { codigo_interno: string; titulo: string | null } | null;
   avaliacao_secoes: SecaoAvaliacao[];
@@ -248,12 +249,28 @@ export async function fetchAvaliacao(id: string) {
   const { data, error } = await supabase
     .from('avaliacoes')
     .select(
-      'id, numero, situacao, imovel_id, imoveis(codigo_interno, titulo), avaliacao_secoes(codigo_secao, ordem, conteudo, concluida)',
+      'id, numero, situacao, bloqueada_em, imovel_id, imoveis(codigo_interno, titulo), avaliacao_secoes(codigo_secao, ordem, conteudo, concluida)',
     )
     .eq('id', id)
     .single();
   if (error) throw error;
   return data as unknown as AvaliacaoDetalhe;
+}
+
+// Finalizar: RPC public.concluir_avaliacao (wrapper de app.concluir_avaliacao, 0017/0018).
+// A funcao valida no banco a permissao avaliacao.concluir e todas as secoes concluidas, e
+// seta situacao=concluida + bloqueada_em. Erro do banco sobe como Error para a UI mostrar.
+export async function concluirAvaliacao(avaliacaoId: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase.rpc('concluir_avaliacao', { p_avaliacao_id: avaliacaoId });
+  if (error) throw new Error(error.message);
+}
+
+// Reabrir: RPC public.reabrir_avaliacao. Volta a rascunho, limpa bloqueada_em, registra auditoria.
+export async function reabrirAvaliacao(avaliacaoId: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase.rpc('reabrir_avaliacao', { p_avaliacao_id: avaliacaoId });
+  if (error) throw new Error(error.message);
 }
 
 // Criacao atomica via RPC: insere a avaliacao e as 15 secoes vazias, gera o numero.

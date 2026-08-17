@@ -13,6 +13,11 @@ Bloqueio explícito: antes de qualquer distribuição (download/envio) de docume
 
 Modelo alvo: reabrir (ou editar após documento gerado) clona a avaliação numa nova versão, ligada à original por `versao_estrutura`/pai; a versão anterior fica imutável como registro do que foi entregue. Amarra com a Decisão 7 da Etapa 3 (documento oficial só de avaliação bloqueada) e a Decisão 2 (reabrir). Revisitar no fim do Lote 3.3, antes de habilitar entrega/download do documento oficial.
 
+Decisão de versionamento do DOCUMENTO (Lote 3.3, Opção 2, aprovada): cada geração insere um novo anexo `tipo=documento` com `metadados.versao = n+1` e caminho `documento-v{n}.pdf`; todos ficam retidos (nada de soft delete na regeração); o oficial é o de maior `metadados.versao` entre os ativos. Sem coluna nova. Escolhida por dar numeração explícita (auditável qual versão saiu), ser um INSERT simples que a trava já permite quando bloqueada, e não brigar com o RPC de remoção de anexo (que recusa remoção quando bloqueada). Isto versiona o documento; a trava de distribuição acima (versionar a avaliação inteira antes de distribuir documento de avaliação reaberta) continua valendo como gate futuro separado.
+
+### Polimento visual do documento de avaliação (PDF/DOCX)
+Tipografia, espaçamento, cabeçalho, identidade visual da marca. Hoje funcional: barra de seção, tabela de valores, pares chave/valor. Este é o documento que sai da plataforma para o cliente final do avaliador, não é polimento cosmético interno, é a peça que representa a marca Layso e a do avaliador perante terceiros. Prioridade alta assim que o fluxo técnico (3.3b, 3.3c) estiver fechado, antes de qualquer uso real com cliente.
+
 ## Imóveis
 
 ### Edição de imóvel existente

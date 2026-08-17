@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@layso/core-docs": "workspace:*",
     "@supabase/supabase-js": "^2.112.2",
     "hono": "^4.13.1",
     "zod": "^4.4.3"

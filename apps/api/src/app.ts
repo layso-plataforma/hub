@@ -1,7 +1,23 @@
+import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { montarDocumentoAvaliacao, renderizarPdf, type Marca } from '@layso/core-docs';
+import {
+  caminhoDocumento,
+  montarDadosAvaliacao,
+  proximaVersaoDocumento,
+  type ColunasAvaliacao,
+  type FotoBytes,
+  type LinhaSecao,
+} from './documento';
+
+const BUCKET_AVALIACOES = 'avaliacoes';
+const COLUNAS_AVALIACAO =
+  'numero, finalidade, metodologia, data_vistoria, data_referencia, data_conclusao, valor_total, ' +
+  'valor_terreno, valor_benfeitorias, valor_locacao_sugerido, valor_liquidacao_forcada, ' +
+  'campo_arbitrio_pct, grau_fundamentacao, organizacao_id, bloqueada_em';
 
 // Allowlist de CORS por variavel de ambiente. Preview e producao tem dominios diferentes.
 function origensPermitidas(): string[] {
@@ -90,4 +106,126 @@ app.post('/avaliacoes/:id/solicitante', async (c) => {
   });
   if (error) return c.json({ error: error.message }, 400);
   return c.json({ pessoa_id: data as string });
+});
+
+// Gera o documento oficial da avaliacao (Lote 3.3b). Roda sob o JWT do avaliador (anon key mais
+// Authorization), nao como service. Gate: a avaliacao PRECISA estar bloqueada (concluida); o
+// trigger impedir_documento_sem_bloqueio (0020) e a segunda camada. Versionamento Opcao 2:
+// metadados.versao = maior + 1, todos retidos, oficial = maior versao.
+app.post('/avaliacoes/:id/documento', async (c) => {
+  const authorization = c.req.header('Authorization');
+  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : undefined;
+  if (!token) return c.json({ error: 'Sem token.' }, 401);
+
+  const supabase = createClient(process.env.SUPABASE_URL ?? '', process.env.SUPABASE_ANON_KEY ?? '', {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: userData, error: userError } = await supabase.auth.getUser(token);
+  if (userError || !userData.user) return c.json({ error: 'Token invalido.' }, 401);
+
+  const avaliacaoId = c.req.param('id');
+
+  // Cabecalho e o gate: sem bloqueada_em nao ha documento oficial (rascunho).
+  const { data: aval, error: avalErr } = await supabase
+    .from('avaliacoes')
+    .select(COLUNAS_AVALIACAO)
+    .eq('id', avaliacaoId)
+    .maybeSingle();
+  if (avalErr) return c.json({ error: 'Falha ao ler a avaliacao.' }, 500);
+  if (!aval) return c.json({ error: 'Avaliacao inexistente.' }, 404);
+  const cab = aval as unknown as ColunasAvaliacao & {
+    organizacao_id: string;
+    bloqueada_em: string | null;
+  };
+  if (!cab.bloqueada_em) {
+    return c.json({ error: 'Avaliacao nao concluida: finalize antes de gerar o documento.' }, 422);
+  }
+
+  // Secoes (jsonb), fotos (bytes do Storage) e marca da org.
+  const { data: secoesData, error: secErr } = await supabase
+    .from('avaliacao_secoes')
+    .select('codigo_secao, conteudo')
+    .eq('avaliacao_id', avaliacaoId)
+    .is('excluido_em', null);
+  if (secErr) return c.json({ error: 'Falha ao ler as secoes.' }, 500);
+  const secoes = (secoesData ?? []) as unknown as LinhaSecao[];
+
+  const { data: fotosMeta } = await supabase
+    .from('avaliacao_anexos')
+    .select('caminho_storage, legenda')
+    .eq('avaliacao_id', avaliacaoId)
+    .eq('tipo', 'foto')
+    .eq('codigo_secao', 'do_imovel')
+    .is('excluido_em', null)
+    .order('ordem', { ascending: true });
+  const fotos: FotoBytes[] = [];
+  for (const f of (fotosMeta ?? []) as Array<{ caminho_storage: string; legenda: string | null }>) {
+    const { data: blob } = await supabase.storage.from(BUCKET_AVALIACOES).download(f.caminho_storage);
+    if (blob) fotos.push({ dados: Buffer.from(await blob.arrayBuffer()), legenda: f.legenda });
+  }
+
+  const { data: org } = await supabase
+    .from('organizacoes')
+    .select('nome, cor_primaria')
+    .eq('id', cab.organizacao_id)
+    .maybeSingle();
+  const marca: Marca = {
+    nome: (org as { nome?: string } | null)?.nome ?? '',
+    corPrimaria: (org as { cor_primaria?: string | null } | null)?.cor_primaria ?? '#064ACB',
+    logo: null,
+  };
+
+  // Monta e renderiza pelo core-docs.
+  const dados = montarDadosAvaliacao(cab, secoes, fotos, marca);
+  const pdf = await renderizarPdf(montarDocumentoAvaliacao(dados));
+
+  // Versao (Opcao 2): maior metadados.versao + 1.
+  const { data: docsExistentes } = await supabase
+    .from('avaliacao_anexos')
+    .select('metadados')
+    .eq('avaliacao_id', avaliacaoId)
+    .eq('tipo', 'documento')
+    .is('excluido_em', null);
+  const versao = proximaVersaoDocumento((docsExistentes ?? []) as Array<{ metadados: unknown }>);
+  const caminho = caminhoDocumento(cab.organizacao_id, avaliacaoId, versao);
+
+  const { error: upErr } = await supabase.storage
+    .from(BUCKET_AVALIACOES)
+    .upload(caminho, pdf, { contentType: 'application/pdf', upsert: false });
+  if (upErr) return c.json({ error: `Falha no upload: ${upErr.message}` }, 500);
+
+  const { data: anexo, error: insErr } = await supabase
+    .from('avaliacao_anexos')
+    .insert({
+      organizacao_id: cab.organizacao_id,
+      avaliacao_id: avaliacaoId,
+      tipo: 'documento',
+      caminho_storage: caminho,
+      nome_original: `documento-v${versao}.pdf`,
+      ordem: versao,
+      metadados: { versao },
+    } as never)
+    .select('id')
+    .single();
+  if (insErr) {
+    await supabase.storage.from(BUCKET_AVALIACOES).remove([caminho]);
+    return c.json({ error: insErr.message }, 400);
+  }
+
+  // Hash de integridade do documento gerado (avaliacoes.hash_documento).
+  const hash = createHash('sha256').update(pdf).digest('hex');
+  await supabase.from('avaliacoes').update({ hash_documento: hash } as never).eq('id', avaliacaoId);
+
+  const { data: assinada } = await supabase.storage
+    .from(BUCKET_AVALIACOES)
+    .createSignedUrl(caminho, 3600);
+
+  return c.json({
+    anexo_id: (anexo as { id: string }).id,
+    versao,
+    caminho,
+    url: assinada?.signedUrl ?? null,
+  });
 });

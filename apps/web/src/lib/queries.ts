@@ -356,6 +356,65 @@ export async function atualizarLegendaFoto(anexoId: string, legenda: string): Pr
   if (error) throw new Error(error.message);
 }
 
+// --- Documento da avaliacao (Lote 3.3b). Geracao no apps/api sob o JWT do avaliador; listagem
+// direta com signed URL. Oficial = maior versao (metadados.versao). ---
+
+export type DocumentoAvaliacao = {
+  id: string;
+  versao: number;
+  criado_em: string;
+  url: string;
+};
+
+// Dispara a geracao no apps/api (POST). O endpoint valida bloqueio, monta/renderiza, sobe e grava.
+export async function gerarDocumento(avaliacaoId: string): Promise<{ versao: number }> {
+  const supabase = createClient();
+  const { data: sess } = await supabase.auth.getSession();
+  const token = sess.session?.access_token;
+  if (!token) throw new Error('Sem sessao para gerar o documento.');
+  const resp = await fetch(`${API_URL}/avaliacoes/${avaliacaoId}/documento`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!resp.ok) {
+    const corpo = (await resp.json().catch(() => ({}))) as { error?: string };
+    throw new Error(corpo.error ?? 'Falha ao gerar o documento.');
+  }
+  const json = (await resp.json()) as { versao: number };
+  return { versao: json.versao };
+}
+
+// Lista os documentos gerados (mais recente primeiro = oficial), com signed URL para download.
+export async function listarDocumentos(avaliacaoId: string): Promise<DocumentoAvaliacao[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from('avaliacao_anexos')
+    .select('id, caminho_storage, metadados, criado_em')
+    .eq('avaliacao_id', avaliacaoId)
+    .eq('tipo', 'documento')
+    .is('excluido_em', null)
+    .order('ordem', { ascending: false });
+  if (error) throw new Error(error.message);
+  const linhas = (data ?? []) as unknown as Array<{
+    id: string;
+    caminho_storage: string;
+    metadados: { versao?: number } | null;
+    criado_em: string;
+  }>;
+  if (linhas.length === 0) return [];
+  const { data: assinadas } = await supabase.storage
+    .from(BUCKET_AVALIACOES)
+    .createSignedUrls(linhas.map((l) => l.caminho_storage), TTL_SIGNED_URL);
+  const urlPorCaminho = new Map<string, string>();
+  for (const a of assinadas ?? []) if (a.path && a.signedUrl) urlPorCaminho.set(a.path, a.signedUrl);
+  return linhas.map((l) => ({
+    id: l.id,
+    versao: typeof l.metadados?.versao === 'number' ? l.metadados.versao : 0,
+    criado_em: l.criado_em,
+    url: urlPorCaminho.get(l.caminho_storage) ?? '',
+  }));
+}
+
 // Finalizar: RPC public.concluir_avaliacao (wrapper de app.concluir_avaliacao, 0017/0018).
 // A funcao valida no banco a permissao avaliacao.concluir e todas as secoes concluidas, e
 // seta situacao=concluida + bloqueada_em. Erro do banco sobe como Error para a UI mostrar.

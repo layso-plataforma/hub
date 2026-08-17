@@ -38,6 +38,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@layso/core-docs':
+        specifier: workspace:*
+        version: link:../../packages/core-docs
       '@supabase/supabase-js':
         specifier: ^2.112.2
         version: 2.112.2

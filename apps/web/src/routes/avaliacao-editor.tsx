@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check, Lock } from 'lucide-react';
+import { ArrowLeft, Check, FileText, Lock } from 'lucide-react';
 import { Button } from '@layso/core-ui/button';
 import { Badge } from '@layso/core-ui/badge';
 import { cn } from '@layso/core-ui/utils';
@@ -9,10 +9,13 @@ import {
   atualizarAvaliacao,
   concluirAvaliacao,
   fetchAvaliacao,
+  gerarDocumento,
+  listarDocumentos,
   queryKeys,
   reabrirAvaliacao,
   salvarSecao,
   type AvaliacaoDetalhe,
+  type DocumentoAvaliacao,
 } from '../lib/queries';
 import { COMPONENTES_SECAO } from '../lib/secoes-registry';
 import { situacaoAvaliacao, tituloSecao } from '../lib/secoes-avaliacao';
@@ -296,6 +299,8 @@ function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avalia
         </div>
       ) : null}
 
+      {bloqueada ? <PainelDocumentos avaliacaoId={avaliacaoId} /> : null}
+
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         {/* Navegacao das secoes */}
         <nav className="rounded-lg border border-border bg-card p-2 lg:w-72 lg:shrink-0">
@@ -408,6 +413,82 @@ function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avalia
           ) : null}
         </section>
       </div>
+    </div>
+  );
+}
+
+// Painel de documento (Lote 3.3b), visivel so quando a avaliacao esta bloqueada (concluida). Gera
+// pelo apps/api e lista as versoes; a de maior versao e a oficial. Download por signed URL.
+function PainelDocumentos({ avaliacaoId }: { avaliacaoId: string }) {
+  const [docs, setDocs] = useState<DocumentoAvaliacao[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [gerando, setGerando] = useState(false);
+  const [erro, setErro] = useState('');
+
+  const carregar = useCallback(() => {
+    setCarregando(true);
+    listarDocumentos(avaliacaoId)
+      .then((d) => setDocs(d))
+      .catch((e: unknown) => setErro(e instanceof Error ? e.message : 'Falha ao listar documentos.'))
+      .finally(() => setCarregando(false));
+  }, [avaliacaoId]);
+
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  const gerar = async () => {
+    setGerando(true);
+    setErro('');
+    try {
+      await gerarDocumento(avaliacaoId);
+      carregar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Falha ao gerar o documento.');
+    } finally {
+      setGerando(false);
+    }
+  };
+
+  const oficial = docs.length > 0 ? Math.max(...docs.map((d) => d.versao)) : 0;
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-semibold text-foreground">Documento</h2>
+        <Button onClick={() => void gerar()} disabled={gerando} className="h-9">
+          {gerando ? 'Gerando…' : 'Gerar documento'}
+        </Button>
+      </div>
+      {erro ? <p className="text-sm font-medium text-destructive">{erro}</p> : null}
+      {carregando ? (
+        <p className="text-sm text-muted-foreground">Carregando…</p>
+      ) : docs.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum documento gerado ainda.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {docs.map((d) => (
+            <li
+              key={d.id}
+              className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm"
+            >
+              <span className="flex items-center gap-2 text-foreground">
+                <FileText className="size-4 text-muted-foreground" />
+                Versão {d.versao}
+                {d.versao === oficial ? <Badge variant="success">Oficial</Badge> : null}
+              </span>
+              <a
+                href={d.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-primary hover:underline"
+              >
+                Abrir
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

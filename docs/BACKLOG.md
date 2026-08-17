@@ -60,6 +60,15 @@ Isto é **comportamento correto por design da Fase 0** (decisão tomada: "membro
 
 Decisão de produto em aberto, a revisitar com caso real multi-org: vínculo múltiplo deve mesmo significar "ver tudo junto", ou a organização ativa deveria filtrar as listagens? Não decidir nem implementar sem esse caso real para testar.
 
+## Segurança e RLS (decisões arquiteturais)
+
+### Modelo de staff cross-tenant em documento probatório
+Decisão arquitetural em aberto, não bug. Hoje `staff_plataforma` (claim de JWT) atravessa a fronteira de organização em toda escrita sensível: `app.pertence` e `app.tem_permissao` (0004) embutem `app.is_staff()` no OR, então staff passa em qualquer org sem ser membro. Isso inclui editar seção de avaliação bloqueada (o trigger `impedir_edicao_avaliacao_bloqueada` em 0008 tem `and not app.is_staff()`, exímio da trava) e reabrir/concluir avaliação (0017, via `tem_permissao`).
+
+Decidir de propósito se esse é o comportamento desejado para documentos com valor probatório, ou se o staff deveria ter trilha de auditoria mais explícita (e não só a mesma permissão de negócio) quando atravessa tenant numa operação sensível como reabrir ou editar documento bloqueado. Surgiu no Lote 3.1: a restrição só no `reabrir` seria meia-medida, porque o trigger 0008 já dá o mesmo poder ao staff por outra porta.
+
+Afeta 0004 (helpers `pertence`/`tem_permissao`), 0008 (trigger de bloqueio), 0016 (Solicitante) e 0017 (concluir/reabrir). Não é remendo de função isolada: é o modelo de staff inteiro. Revisitar como decisão fechada, com o resto da política de staff, não às cegas por lote.
+
 ## Notas de método (lições de verificação)
 
 ### Fórmula pura testada isolada não substitui teste do fluxo de UI

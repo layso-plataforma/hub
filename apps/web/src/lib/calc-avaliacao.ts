@@ -2,7 +2,7 @@
 // contra copia literal da origem (sis-avaliego). Erro de formula vira numero plausivel e
 // errado; so o diferencial numero-a-numero pega antes de virar producao.
 
-import { currencyToNumber, formatarValor } from './moeda';
+import { currencyToNumber, formatarValor, numericToNumber } from './moeda';
 
 // Area em m2. Robusto a decimais: a origem fazia replace(/[^\d]/g,'') e quebrava "400,00"
 // em 40000. Aqui virgula e decimal BR (pontos sao milhar); sem virgula, parseFloat trata
@@ -59,6 +59,23 @@ export function calcularCub(cub: string, area: string, landPrice: string): Resul
   const valorBenfeitorias = cubValue * areaValue;
   const total = valorBenfeitorias + valorTerreno;
   return { cubValue, areaValue, valorTerreno, valorBenfeitorias, total, resultado: formatarValor(total) };
+}
+
+export type ResultadoCapRenda = {
+  rent: number;
+  rate: number;
+  valor: number;
+  resultado: string;
+};
+
+// Metodo Capitalizacao da Renda: valor = aluguel mensal / (taxa% / 100).
+// Origem: CapitalizationCalculator.tsx:38-45. rent via currencyToNumber, rate via numericToNumber
+// (taxa em % ao mes, ex "0,6"). Taxa <= 0 nao divide, retorna 0.
+export function calcularCapRenda(monthlyRent: string, monthlyRate: string): ResultadoCapRenda {
+  const rent = currencyToNumber(monthlyRent);
+  const rate = numericToNumber(monthlyRate);
+  const valor = rate > 0 ? rent / (rate / 100) : 0;
+  return { rent, rate, valor, resultado: formatarValor(valor) };
 }
 
 // Media dos valores > 0 (venda ou aluguel). Entrada e saida em strings de moeda.

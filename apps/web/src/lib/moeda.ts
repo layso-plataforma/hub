@@ -44,6 +44,20 @@ export function normalizarMoeda(value: string): string {
   return formatarValor(currencyToNumber(value));
 }
 
+// Mascara numerica simples (digitos e uma virgula), para a taxa da Cap. da Renda. Verbatim da origem.
+export function applyNumericMask(value: string): string {
+  const cleaned = value.replace(/[^\d,]/g, '');
+  const parts = cleaned.split(',');
+  if (parts.length > 2) return `${parts[0]},${parts.slice(1).join('')}`;
+  return cleaned;
+}
+
+// String numerica com virgula -> numero. Verbatim da origem.
+export function numericToNumber(value: string): number {
+  const n = parseFloat(value.replace(',', '.') || '0');
+  return Number.isNaN(n) ? 0 : n;
+}
+
 // Numero -> string BRL sem o prefixo "R$". Usada para exibir e importar valores calculados.
 export function formatarValor(n: number): string {
   return formatCurrency(n).replace(/^R\$\s*/, '').trim();

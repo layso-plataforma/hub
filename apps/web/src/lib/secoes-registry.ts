@@ -31,6 +31,7 @@ import {
 } from './secoes-validacao';
 import { dataParaIso } from './mascaras';
 import { grauFundamentacaoNumero } from './secoes-opcoes';
+import { currencyToNumber } from './moeda';
 import { salvarSolicitante } from './queries';
 
 // Registro das secoes reais. So dados/funcoes, nenhum componente definido aqui:
@@ -97,14 +98,19 @@ export const COMPONENTES_SECAO: Record<string, SecaoDef> = {
     // Rotulo do grau -> smallint 1/2/3. Vazio/invalido grava null.
     colunaPromovida: (c) => ({ grau_fundamentacao: grauFundamentacaoNumero(c.grau_fundamentacao) }),
   },
-  // Lote 3b.1 (engine numerica: Valores + Comparativo + CUB)
+  // Lote 3b (engine numerica: Valores + calculadoras). Decomposicao do CUB (3b.1) e
+  // valor_locacao_sugerido = aluguel medio dos metodos de renda (3b.2). O valor_total (venda)
+  // fica para a Conclusao (3c), onde o avaliador decide o valor final.
   valores: {
     Componente: ValoresSecao,
     validar: validarValores,
-    // Decomposicao do CUB. valor_locacao_sugerido (aluguelMedio) entra no 3b.2.
-    colunaPromovida: (c) => ({
-      valor_terreno: typeof c.valor_terreno === 'number' ? c.valor_terreno : null,
-      valor_benfeitorias: typeof c.valor_benfeitorias === 'number' ? c.valor_benfeitorias : null,
-    }),
+    colunaPromovida: (c) => {
+      const aluguelMedio = typeof c.aluguel_medio === 'string' ? c.aluguel_medio : '';
+      return {
+        valor_terreno: typeof c.valor_terreno === 'number' ? c.valor_terreno : null,
+        valor_benfeitorias: typeof c.valor_benfeitorias === 'number' ? c.valor_benfeitorias : null,
+        valor_locacao_sugerido: currencyToNumber(aluguelMedio) > 0 ? currencyToNumber(aluguelMedio) : null,
+      };
+    },
   },
 };

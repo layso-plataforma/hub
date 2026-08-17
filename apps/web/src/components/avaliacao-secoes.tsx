@@ -4,9 +4,17 @@ import { Input } from '@layso/core-ui/input';
 import { useCepAutofill } from '@layso/core-ui/use-cep-autofill';
 import { UF_ESTADOS } from '../lib/imovel-format';
 import { applyCPFMask, applyDateMask, applyRGMask, isValidCPF } from '../lib/mascaras';
-import { applyCurrencyMask, formatarValor, normalizarMoeda } from '../lib/moeda';
+import {
+  applyCurrencyMask,
+  applyNumericMask,
+  currencyToNumber,
+  formatarValor,
+  normalizarMoeda,
+  numericToNumber,
+} from '../lib/moeda';
 import {
   areaParaNumero,
+  calcularCapRenda,
   calcularComparativo,
   calcularCub,
   calcularMedia,
@@ -1096,6 +1104,22 @@ export function JustificativaSecao({ conteudo, onChange }: SecaoProps) {
 const SELECT_CALC =
   'h-10 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
+// O campo guarda o ultimo valor importado e nao recalcula sozinho (fiel a origem). Num documento
+// probatorio, a defasagem silenciosa e perigosa: o avaliador muda uma entrada e nao percebe que o
+// valor no campo ficou velho. Este aviso aparece quando o resultado ao vivo difere (por numero, nao
+// por formato) do que ja esta no campo. A acao de reimportar e o proprio botao "Importar".
+function AvisoImportDesatualizado({ valorAtual, resultado }: { valorAtual: string; resultado: string }) {
+  const desatualizado =
+    valorAtual.trim() !== '' && currencyToNumber(valorAtual) !== currencyToNumber(resultado);
+  if (!desatualizado) return null;
+  return (
+    <p className="text-xs font-medium text-destructive">
+      O valor no campo (R$ {valorAtual}) está desatualizado: os dados mudaram desde o último import.
+      Clique em Importar para atualizar.
+    </p>
+  );
+}
+
 // Area do imovel avaliado nas calculadoras. Mesmo padrao do telefone do Avaliador: vem do
 // Do Imovel via cross-section e fica TRAVADA quando existe; se o Do Imovel nao tiver a area,
 // DESTRAVA para preenchimento manual, com aviso pendente. E obrigatoria para calcular.
@@ -1139,15 +1163,24 @@ function CampoAreaImovel({
   );
 }
 
-function ComparativoCalc({
+// Calculadora de media por m2, sobre comparaveis (preco e m2). Serve o Comparativo (venda) e a
+// Capitalizacao Comparativa (aluguel de mercado): mesma aritmetica, so mudam os rotulos.
+// Origem: ComparativeCalculator.tsx e CapitalizationComparativeCalculator.tsx (identicas).
+function CalcMediaM2({
   area,
   areaManualInicial,
   itensIniciais,
+  valorAtual,
+  rotuloValor,
+  rotuloImportar,
   onImportar,
 }: {
   area: string;
   areaManualInicial: string;
   itensIniciais: ComparavelItem[];
+  valorAtual: string;
+  rotuloValor: string;
+  rotuloImportar: string;
   onImportar: (resultado: string, itens: ComparavelItem[], areaManual: string) => void;
 }) {
   const [itens, setItens] = useState<ComparavelItem[]>(() => {
@@ -1172,8 +1205,8 @@ function ComparativoCalc({
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/40 p-3">
       <p className={APOIO}>
-        Mínimo 3, máximo 10 comparáveis. O preço médio por m² dos comparáveis é aplicado à área do
-        imóvel avaliado, não à área dos comparáveis.
+        Mínimo 3, máximo 10 comparáveis. O {rotuloValor.toLowerCase()} médio por m² dos comparáveis é
+        aplicado à área do imóvel avaliado, não à área dos comparáveis.
       </p>
       {itens.map((it, i) => (
         <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
@@ -1187,7 +1220,7 @@ function ComparativoCalc({
                 ),
               )
             }
-            placeholder={`Preço ${i + 1}`}
+            placeholder={`${rotuloValor} ${i + 1}`}
             className="h-10"
           />
           <Input
@@ -1228,18 +1261,19 @@ function ComparativoCalc({
             {formatarValor(calc.avgPricePerSqm)}/m² × {areaEfetiva || '0'} m² (área do imóvel) ={' '}
             <strong className="text-foreground">R$ {calc.resultado}</strong>
           </span>
+          <AvisoImportDesatualizado valorAtual={valorAtual} resultado={calc.resultado} />
           <button
             type="button"
             onClick={() => onImportar(calc.resultado, itens, pendente ? areaManual : '')}
             className="self-start text-sm font-medium text-primary hover:underline"
           >
-            Importar para venda
+            {rotuloImportar}
           </button>
         </div>
       ) : (
         <p className={APOIO}>
           {calc.validos < 3
-            ? 'Preencha ao menos 3 comparáveis (preço e m²).'
+            ? `Preencha ao menos 3 comparáveis (${rotuloValor.toLowerCase()} e m²).`
             : 'Informe a área do imóvel avaliado para calcular.'}
         </p>
       )}
@@ -1253,11 +1287,13 @@ function CubCalc({
   area,
   uf,
   inputsIniciais,
+  valorAtual,
   onImportar,
 }: {
   area: string;
   uf: string;
   inputsIniciais: Partial<CubInputs>;
+  valorAtual: string;
   onImportar: (calc: ResultadoCub, inputs: CubInputs) => void;
 }) {
   const [cub, setCub] = useState(() => texto(inputsIniciais.cub));
@@ -1326,6 +1362,7 @@ function CubCalc({
             (CUB × {areaCub || '0'} m²) {formatarValor(calc.valorBenfeitorias)} + terreno{' '}
             {formatarValor(calc.valorTerreno)} = <strong className="text-foreground">R$ {calc.resultado}</strong>
           </span>
+          <AvisoImportDesatualizado valorAtual={valorAtual} resultado={calc.resultado} />
           <button
             type="button"
             onClick={() => onImportar(calc, { cub, area: areaCub, land_price: land, uf: ufSel })}
@@ -1345,10 +1382,85 @@ function CubCalc({
   );
 }
 
+// Metodo Capitalizacao da Renda: valor = aluguel mensal / (taxa% / 100). A CADEIA: o aluguel
+// mensal pre-preenche do aluguel_capitalizacao (o que a Capitalizacao Comparativa importou),
+// capturado no mount, e continua editavel. Origem: CapitalizationCalculator.tsx.
+function CapRendaCalc({
+  aluguelInicial,
+  rateInicial,
+  valorAtual,
+  onImportar,
+}: {
+  aluguelInicial: string;
+  rateInicial: string;
+  valorAtual: string;
+  onImportar: (resultado: string, rate: string) => void;
+}) {
+  const [monthlyRent, setMonthlyRent] = useState(() => aluguelInicial);
+  const [rate, setRate] = useState(() => rateInicial);
+  const calc = calcularCapRenda(monthlyRent, rate);
+  const semAluguel = currencyToNumber(monthlyRent) <= 0;
+  const podeImportar = !semAluguel && numericToNumber(rate) > 0;
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/40 p-3">
+      <p className={APOIO}>
+        Valor = aluguel mensal ÷ (taxa % ao mês ÷ 100). O aluguel vem do aluguel deste método
+        (Capitalização Comparativa); ajuste se necessário.
+      </p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className={CAMPO}>
+          <label className={LABEL}>Aluguel mensal (R$)</label>
+          <Input
+            value={monthlyRent}
+            onChange={(e) => setMonthlyRent(applyCurrencyMask(e.target.value))}
+            onBlur={(e) => setMonthlyRent(normalizarMoeda(e.target.value))}
+            placeholder="R$ 0,00"
+            className="h-10"
+          />
+        </div>
+        <div className={CAMPO}>
+          <label className={LABEL}>Taxa de capitalização (% ao mês)</label>
+          <Input
+            value={rate}
+            onChange={(e) => setRate(applyNumericMask(e.target.value))}
+            placeholder="ex: 0,6"
+            inputMode="decimal"
+            className="h-10"
+          />
+        </div>
+      </div>
+      {podeImportar ? (
+        <div className="flex flex-col gap-2 rounded-md bg-background px-3 py-2 text-sm">
+          <span className="text-muted-foreground">
+            {formatarValor(calc.rent)} ÷ ({rate || '0'}% ÷ 100) ={' '}
+            <strong className="text-foreground">R$ {calc.resultado}</strong>
+          </span>
+          <AvisoImportDesatualizado valorAtual={valorAtual} resultado={calc.resultado} />
+          <button
+            type="button"
+            onClick={() => onImportar(calc.resultado, rate)}
+            className="self-start text-sm font-medium text-primary hover:underline"
+          >
+            Importar para venda
+          </button>
+        </div>
+      ) : (
+        <p className={APOIO}>
+          {semAluguel
+            ? 'Informe o aluguel mensal.'
+            : 'Informe a taxa de capitalização (% ao mês).'}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function ValoresSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
   const area = texto(lerSecao?.('do_imovel')?.area_construida);
   const uf = texto(lerSecao?.('localizacao')?.uf);
-  const [calcAberta, setCalcAberta] = useState<'comparativo' | 'cub' | null>(null);
+  const [calcAberta, setCalcAberta] = useState<
+    'comparativo' | 'cub' | 'cap_comparativa' | 'cap_renda' | null
+  >(null);
 
   // Atualiza campo(s) de metodo e recalcula as medias na hora (nao em useEffect).
   const atualizar = (patch: Record<string, unknown>) => {
@@ -1373,6 +1485,9 @@ export function ValoresSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
     conteudo.cub_inputs && typeof conteudo.cub_inputs === 'object'
       ? (conteudo.cub_inputs as Partial<CubInputs>)
       : {};
+  const capComparativaItens = Array.isArray(conteudo.cap_comparativa_itens)
+    ? (conteudo.cap_comparativa_itens as ComparavelItem[])
+    : [];
 
   const campoMoeda = (chave: string, rotulo: string, id: string) => (
     <div className={CAMPO}>
@@ -1390,7 +1505,7 @@ export function ValoresSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
     </div>
   );
 
-  const toggle = (qual: 'comparativo' | 'cub') => (
+  const toggle = (qual: 'comparativo' | 'cub' | 'cap_comparativa' | 'cap_renda') => (
     <button
       type="button"
       onClick={() => setCalcAberta(calcAberta === qual ? null : qual)}
@@ -1403,8 +1518,8 @@ export function ValoresSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
   return (
     <div className="flex flex-col gap-6">
       <div className={CAIXA_INFO}>
-        Valores por método. As calculadoras estimam o valor e importam para o campo de venda; o
-        valor médio é a média dos métodos preenchidos.
+        Valores por método. As calculadoras estimam o valor e importam para o campo de venda ou de
+        aluguel; os valores médios são a média dos métodos preenchidos.
       </div>
 
       <fieldset className="flex flex-col gap-3">
@@ -1413,10 +1528,13 @@ export function ValoresSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
           {toggle('comparativo')}
         </div>
         {calcAberta === 'comparativo' && (
-          <ComparativoCalc
+          <CalcMediaM2
             area={area}
             areaManualInicial={texto(conteudo.comparativo_area)}
             itensIniciais={comparativoItens}
+            valorAtual={texto(conteudo.valor_comparativo)}
+            rotuloValor="Preço"
+            rotuloImportar="Importar para venda"
             onImportar={(resultado, itens, areaManual) => {
               atualizar({
                 valor_comparativo: resultado,
@@ -1443,6 +1561,7 @@ export function ValoresSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
             area={area}
             uf={uf}
             inputsIniciais={cubInputs}
+            valorAtual={texto(conteudo.valor_evolutivo)}
             onImportar={(calc, inputs) => {
               atualizar({
                 valor_evolutivo: calc.resultado,
@@ -1464,6 +1583,50 @@ export function ValoresSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
         <legend className="text-sm font-semibold text-foreground">
           Método da Capitalização da Renda
         </legend>
+
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">
+            Aluguel de mercado (comparativo de aluguéis)
+          </span>
+          {toggle('cap_comparativa')}
+        </div>
+        {calcAberta === 'cap_comparativa' && (
+          <CalcMediaM2
+            area={area}
+            areaManualInicial={texto(conteudo.cap_comparativa_area)}
+            itensIniciais={capComparativaItens}
+            valorAtual={texto(conteudo.aluguel_capitalizacao)}
+            rotuloValor="Aluguel"
+            rotuloImportar="Importar aluguel"
+            onImportar={(resultado, itens, areaManual) => {
+              atualizar({
+                aluguel_capitalizacao: resultado,
+                cap_comparativa_itens: itens,
+                cap_comparativa_area: areaManual,
+              });
+              setCalcAberta(null);
+            }}
+          />
+        )}
+
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">
+            Capitalização da renda (aluguel ÷ taxa)
+          </span>
+          {toggle('cap_renda')}
+        </div>
+        {calcAberta === 'cap_renda' && (
+          <CapRendaCalc
+            aluguelInicial={texto(conteudo.aluguel_capitalizacao)}
+            rateInicial={texto(conteudo.cap_renda_rate)}
+            valorAtual={texto(conteudo.valor_capitalizacao)}
+            onImportar={(resultado, rate) => {
+              atualizar({ valor_capitalizacao: resultado, cap_renda_rate: rate });
+              setCalcAberta(null);
+            }}
+          />
+        )}
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {campoMoeda('valor_capitalizacao', 'Valor de venda', 'val-capitalizacao')}
           {campoMoeda('aluguel_capitalizacao', 'Valor de aluguel', 'alu-capitalizacao')}

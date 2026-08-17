@@ -69,6 +69,13 @@ Decidir de propósito se esse é o comportamento desejado para documentos com va
 
 Afeta 0004 (helpers `pertence`/`tem_permissao`), 0008 (trigger de bloqueio), 0016 (Solicitante) e 0017 (concluir/reabrir). Não é remendo de função isolada: é o modelo de staff inteiro. Revisitar como decisão fechada, com o resto da política de staff, não às cegas por lote.
 
+### Limite de fotos por avaliação sem defesa no banco
+Risco consciente, nomeado, não silencioso (mesmo espírito do item de staff cross-tenant acima). O Lote 3.2 impõe o máximo de 30 fotos por avaliação só no cliente, no gate da UI do uploader do Do Imóvel, como os comparáveis das calculadoras. Não há constraint nem trigger no banco, nem quota no Storage.
+
+Consequência: uma chamada direta à API, fora da UI, pode inserir linhas em `avaliacao_anexos` e objetos no bucket `avaliacoes` além de 30, sem defesa no banco contra flood de upload numa avaliação. O gate client-side é UX, não autorização.
+
+Mitigação parcial viável: trigger `BEFORE INSERT` em `avaliacao_anexos` contando as fotos não-excluídas da avaliação (barato, no máximo 30 linhas, o índice `idx_avaliacao_anexos_avaliacao` ajuda) que recusa acima do limite. Cobre a tabela, não os objetos crus no Storage. Defesa completa contra flood, quota de bytes por tenant e rate-limit de upload, é escopo maior, no Storage, não numa tabela. Revisitar quando houver endurecimento de Storage/quota, ou se o flood virar problema real.
+
 ## Notas de método (lições de verificação)
 
 ### Fórmula pura testada isolada não substitui teste do fluxo de UI

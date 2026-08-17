@@ -2,6 +2,17 @@
 
 Itens adiados de propósito, com escopo nomeado. Não são pendências soltas nem migrations. Revisitar na fase indicada.
 
+## Avaliação técnica (Etapa 3)
+
+### Versionamento antes de distribuir documento de avaliação reaberta
+Requisito de bloqueio, não item solto. O Lote 3.1 (Finalizar) permite reabrir uma avaliação concluída (gated por `avaliacao.concluir`, com auditoria e confirmação), voltando a `rascunho` e editando o MESMO registro. Não há versionamento.
+
+Enquanto não existir documento oficial gerado (Lote 3.3), isto é seguro: nada foi entregue. É lacuna temporária, não permanente.
+
+Bloqueio explícito: antes de qualquer distribuição (download/envio) de documento oficial gerado por uma avaliação que já foi reaberta ao menos uma vez, o versionamento precisa existir. Sem ele, um documento entregue a um cliente pode divergir silenciosamente de uma versão reaberta e reeditada depois, sem rastro de que houve duas versões. É risco jurídico, não estético.
+
+Modelo alvo: reabrir (ou editar após documento gerado) clona a avaliação numa nova versão, ligada à original por `versao_estrutura`/pai; a versão anterior fica imutável como registro do que foi entregue. Amarra com a Decisão 7 da Etapa 3 (documento oficial só de avaliação bloqueada) e a Decisão 2 (reabrir). Revisitar no fim do Lote 3.3, antes de habilitar entrega/download do documento oficial.
+
 ## Imóveis
 
 ### Edição de imóvel existente

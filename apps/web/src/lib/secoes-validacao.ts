@@ -53,3 +53,12 @@ export const validarJustificativa = (c: Conteudo): boolean => preenchido(c.grau_
 // Lote 3b. concluida = tem ao menos um valor de metodo (valorMedio > 0).
 export const validarValores = (c: Conteudo): boolean =>
   currencyToNumber(typeof c.valor_medio === 'string' ? c.valor_medio : '') > 0;
+
+// Lote 3c. concluida = tem o valor final (Conclusao), o valor de liquidacao (Liquidacao, derivado
+// do final), e cidade + data do documento (Consideracoes Finais). Nunca por visita.
+export const validarConclusao = (c: Conteudo): boolean =>
+  currencyToNumber(typeof c.valor_final === 'string' ? c.valor_final : '') > 0;
+export const validarLiquidacao = (c: Conteudo): boolean =>
+  currencyToNumber(typeof c.valor_liquidacao === 'string' ? c.valor_liquidacao : '') > 0;
+export const validarConsideracoesFinais = (c: Conteudo): boolean =>
+  preenchido(c.cidade_parecer) && preenchido(c.data_parecer);

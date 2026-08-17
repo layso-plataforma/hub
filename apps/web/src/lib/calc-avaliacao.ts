@@ -78,6 +78,25 @@ export function calcularCapRenda(monthlyRent: string, monthlyRate: string): Resu
   return { rent, rate, valor, resultado: formatarValor(valor) };
 }
 
+export type ResultadoLiquidacao = {
+  base: number;
+  pct: number;
+  valor: number;
+  resultado: string;
+};
+
+// Valor de liquidacao forcada: valorFinal x (percentual / 100). Origem: Liquidacao.tsx:16-24,
+// com fallback do percentual em 80 quando vazio (default fechado do Layso). O valorFinal vem da
+// Conclusao (cross-section). A origem formata com toFixed(2).replace(".",","), sem milhar; aqui
+// uso formatarValor (com milhar), por consistencia de exibicao. A coluna numerica nao muda.
+export function calcularLiquidacao(valorFinal: string, percentual: string): ResultadoLiquidacao {
+  const base = currencyToNumber(valorFinal);
+  const pctNum = parseFloat(percentual || '80');
+  const pct = Number.isNaN(pctNum) ? 0 : pctNum;
+  const valor = base * (pct / 100);
+  return { base, pct, valor, resultado: formatarValor(valor) };
+}
+
 // Media dos valores > 0 (venda ou aluguel). Entrada e saida em strings de moeda.
 // Origem: Valores.tsx:84-96.
 export function calcularMedia(valores: string[]): string {

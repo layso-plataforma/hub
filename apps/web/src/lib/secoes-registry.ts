@@ -1,10 +1,13 @@
 import { type ComponentType } from 'react';
 import {
   AvaliadorSecao,
+  ConclusaoSecao,
+  ConsideracoesFinaisSecao,
   DoImovelSecao,
   FatoresSecao,
   FinalidadeSecao,
   JustificativaSecao,
+  LiquidacaoSecao,
   LocalizacaoSecao,
   MetodologiaSecao,
   ObjetoSecao,
@@ -17,10 +20,13 @@ import {
 import {
   preenchido,
   validarAvaliador,
+  validarConclusao,
+  validarConsideracoesFinais,
   validarDoImovel,
   validarFatores,
   validarFinalidade,
   validarJustificativa,
+  validarLiquidacao,
   validarLocalizacao,
   validarMetodologia,
   validarObjeto,
@@ -112,5 +118,37 @@ export const COMPONENTES_SECAO: Record<string, SecaoDef> = {
         valor_locacao_sugerido: currencyToNumber(aluguelMedio) > 0 ? currencyToNumber(aluguelMedio) : null,
       };
     },
+  },
+  // Lote 3c (Conclusao, Liquidacao, Consideracoes Finais)
+  conclusao: {
+    Componente: ConclusaoSecao,
+    validar: validarConclusao,
+    // valorFinal -> valor_total; percentualVariacao (campo de arbitrio) -> campo_arbitrio_pct.
+    colunaPromovida: (c) => {
+      const vf = typeof c.valor_final === 'string' ? c.valor_final : '';
+      const pv = typeof c.percentual_variacao === 'string' ? c.percentual_variacao : '';
+      const pvNum = parseFloat(pv.replace(',', '.'));
+      return {
+        valor_total: currencyToNumber(vf) > 0 ? currencyToNumber(vf) : null,
+        campo_arbitrio_pct: Number.isNaN(pvNum) ? null : pvNum,
+      };
+    },
+  },
+  liquidacao: {
+    Componente: LiquidacaoSecao,
+    validar: validarLiquidacao,
+    // valorLiquidacao (derivado de valorFinal x pct) -> valor_liquidacao_forcada.
+    colunaPromovida: (c) => {
+      const vl = typeof c.valor_liquidacao === 'string' ? c.valor_liquidacao : '';
+      return { valor_liquidacao_forcada: currencyToNumber(vl) > 0 ? currencyToNumber(vl) : null };
+    },
+  },
+  consideracoes_finais: {
+    Componente: ConsideracoesFinaisSecao,
+    validar: validarConsideracoesFinais,
+    // dataParecer (dd/mm/aaaa) -> data_conclusao (date ISO); o extenso e a cidade ficam no jsonb.
+    colunaPromovida: (c) => ({
+      data_conclusao: dataParaIso(typeof c.data_parecer === 'string' ? c.data_parecer : ''),
+    }),
   },
 };

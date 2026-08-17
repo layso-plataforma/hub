@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Input } from '@layso/core-ui/input';
 import { useCepAutofill } from '@layso/core-ui/use-cep-autofill';
 import { UF_ESTADOS } from '../lib/imovel-format';
-import { applyCPFMask, applyDateMask, applyRGMask, isValidCPF } from '../lib/mascaras';
+import { applyCPFMask, applyDateMask, applyRGMask, dataHojeBR, isValidCPF } from '../lib/mascaras';
+import { numeroParaExtenso } from '../lib/numero-extenso';
 import {
   applyCurrencyMask,
   applyNumericMask,
@@ -17,6 +18,7 @@ import {
   calcularCapRenda,
   calcularComparativo,
   calcularCub,
+  calcularLiquidacao,
   calcularMedia,
   type ComparavelItem,
   type ResultadoCub,
@@ -1641,6 +1643,248 @@ export function ValoresSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
         <div className={CAMPO}>
           <label className={LABEL}>Valor médio de aluguel</label>
           <Input value={texto(conteudo.aluguel_medio)} disabled className={INPUT_TRAVADO} placeholder="R$ 0,00" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// --- Lote 3c: Conclusao, Liquidacao, Consideracoes Finais ---
+
+const TEXTO_PADRAO_CONSIDERACOES =
+  'Este documento reflete os valores praticados atualmente, sem qualquer projeção futura.';
+
+// Botao "preencher por extenso", estilo link, reusado pela Conclusao e pela Liquidacao. O extenso
+// e congelado no jsonb (documento probatorio), por acao explicita, nao regenerado no render.
+function BotaoExtenso({ onClick, disabled }: { onClick: () => void; disabled: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="text-sm font-medium text-primary hover:underline disabled:opacity-40"
+    >
+      Preencher por extenso
+    </button>
+  );
+}
+
+export function ConclusaoSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
+  const valorMedio = texto(lerSecao?.('valores')?.valor_medio);
+  const valorFinal = texto(conteudo.valor_final);
+
+  // Prefill unico da cadeia Valores -> Conclusao: valorFinal vem do valor_medio enquanto vazio,
+  // editavel depois; percentual_variacao ganha o default 10 junto. Guarda (valorFinal vazio) evita
+  // re-seed e loop. concluida deriva de valor_final > 0, nao da visita.
+  useEffect(() => {
+    if (valorMedio && !valorFinal) {
+      onChange({
+        ...conteudo,
+        valor_final: valorMedio,
+        percentual_variacao: texto(conteudo.percentual_variacao) || '10',
+      });
+    }
+  }, [valorMedio, valorFinal, conteudo, onChange]);
+
+  const atualizar = (patch: Record<string, unknown>) => onChange({ ...conteudo, ...patch });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className={CAIXA_INFO}>
+        Valor final de mercado e a variação admitida. O valor final vem pré-preenchido da média dos
+        métodos (Valores) e pode ser sobrescrito.
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className={CAMPO}>
+          <label htmlFor="conc-valor-final" className={LABEL}>
+            Valor final de mercado (R$) <Obrigatorio />
+          </label>
+          <Input
+            id="conc-valor-final"
+            value={valorFinal}
+            onChange={(e) => atualizar({ valor_final: applyCurrencyMask(e.target.value) })}
+            onBlur={(e) => atualizar({ valor_final: normalizarMoeda(e.target.value) })}
+            placeholder="R$ 0,00"
+            className={INPUT}
+          />
+          {valorMedio ? (
+            <p className={APOIO}>Média dos métodos (Valores): R$ {valorMedio}</p>
+          ) : (
+            <p className={APOIO}>Preencha Valores para sugerir a média aqui.</p>
+          )}
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="conc-variacao" className={LABEL}>
+            Percentual de variação admitida (%) <Obrigatorio />
+          </label>
+          <Input
+            id="conc-variacao"
+            value={texto(conteudo.percentual_variacao)}
+            onChange={(e) => atualizar({ percentual_variacao: e.target.value.replace(/[^\d,.]/g, '') })}
+            placeholder="Ex: 10"
+            inputMode="decimal"
+            className={INPUT}
+          />
+          <p className={APOIO}>Normalmente entre 10% e 15%.</p>
+        </div>
+      </div>
+      <div className={CAMPO}>
+        <div className="flex items-center justify-between">
+          <label htmlFor="conc-extenso" className={LABEL}>
+            Valor por extenso
+          </label>
+          <BotaoExtenso
+            onClick={() => atualizar({ valor_total_extenso: numeroParaExtenso(valorFinal) })}
+            disabled={currencyToNumber(valorFinal) <= 0}
+          />
+        </div>
+        <Input
+          id="conc-extenso"
+          value={texto(conteudo.valor_total_extenso)}
+          onChange={(e) => atualizar({ valor_total_extenso: e.target.value })}
+          placeholder="Ex: quinhentos e vinte e três mil reais"
+          className={INPUT}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function LiquidacaoSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
+  const valorFinal = texto(lerSecao?.('conclusao')?.valor_final);
+  const percentual = texto(conteudo.percentual_liquidacao) || '80';
+  const calc = calcularLiquidacao(valorFinal, percentual);
+
+  // Recompute ao vivo (cadeia Conclusao -> Liquidacao): valorLiquidacao = valorFinal x pct/100,
+  // sincronizado no draft quando muda (mudou o percentual, ou o valorFinal ao voltar da Conclusao).
+  // Derivado direto, sem botao de import, logo sem o aviso de defasagem do 3b (decisao 2). Semeia
+  // tambem o percentual default 80 quando vazio. So grava valorLiquidacao quando ha base (> 0).
+  useEffect(() => {
+    const patch: Record<string, unknown> = {};
+    if (!texto(conteudo.percentual_liquidacao)) patch.percentual_liquidacao = '80';
+    if (calc.valor > 0 && calc.resultado !== texto(conteudo.valor_liquidacao)) {
+      patch.valor_liquidacao = calc.resultado;
+    }
+    if (Object.keys(patch).length) onChange({ ...conteudo, ...patch });
+  }, [calc.valor, calc.resultado, conteudo, onChange]);
+
+  const atualizar = (patch: Record<string, unknown>) => onChange({ ...conteudo, ...patch });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className={CAIXA_INFO}>
+        Valor de liquidação forçada, geralmente 80% do valor de mercado. Calculado do valor final da
+        Conclusão pelo percentual abaixo.
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className={CAMPO}>
+          <label htmlFor="liq-percentual" className={LABEL}>
+            Percentual de liquidação (%) <Obrigatorio />
+          </label>
+          <Input
+            id="liq-percentual"
+            value={texto(conteudo.percentual_liquidacao)}
+            onChange={(e) => atualizar({ percentual_liquidacao: e.target.value.replace(/[^\d,.]/g, '') })}
+            placeholder="Ex: 80"
+            inputMode="decimal"
+            className={INPUT}
+          />
+          <p className={APOIO}>Normalmente 80% do valor de mercado.</p>
+        </div>
+        <div className={CAMPO}>
+          <label className={LABEL}>Valor de liquidação (calculado)</label>
+          <Input value={`R$ ${calc.resultado}`} disabled className={INPUT_TRAVADO} />
+          {valorFinal ? (
+            <p className={APOIO}>
+              R$ {formatarValor(calc.base)} × {percentual}% = R$ {calc.resultado}
+            </p>
+          ) : (
+            <p className={APOIO}>Defina o valor final na Conclusão para calcular.</p>
+          )}
+        </div>
+      </div>
+      <div className={CAMPO}>
+        <div className="flex items-center justify-between">
+          <label htmlFor="liq-extenso" className={LABEL}>
+            Valor de liquidação por extenso
+          </label>
+          <BotaoExtenso
+            onClick={() => atualizar({ valor_liquidacao_extenso: numeroParaExtenso(calc.resultado) })}
+            disabled={calc.valor <= 0}
+          />
+        </div>
+        <Input
+          id="liq-extenso"
+          value={texto(conteudo.valor_liquidacao_extenso)}
+          onChange={(e) => atualizar({ valor_liquidacao_extenso: e.target.value })}
+          placeholder="Ex: quatrocentos e dezoito mil e quatrocentos reais"
+          className={INPUT}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function ConsideracoesFinaisSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
+  const cidade = texto(lerSecao?.('localizacao')?.cidade);
+  const uf = texto(lerSecao?.('localizacao')?.uf);
+
+  // Prefills unicos: descricao com o texto padrao; cidade_parecer "{cidade}, {uf}" da Localizacao
+  // (cadeia); data_parecer com hoje. Cada um so quando vazio (guarda evita re-seed e loop).
+  useEffect(() => {
+    const patch: Record<string, unknown> = {};
+    if (!texto(conteudo.descricao)) patch.descricao = TEXTO_PADRAO_CONSIDERACOES;
+    if (!texto(conteudo.cidade_parecer) && cidade && uf) patch.cidade_parecer = `${cidade}, ${uf}`;
+    if (!texto(conteudo.data_parecer)) patch.data_parecer = dataHojeBR();
+    if (Object.keys(patch).length) onChange({ ...conteudo, ...patch });
+  }, [cidade, uf, conteudo, onChange]);
+
+  const atualizar = (patch: Record<string, unknown>) => onChange({ ...conteudo, ...patch });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className={CAIXA_INFO}>
+        Observações finais, cidade e data do documento. Cidade e data vêm pré-preenchidas; os dados
+        do avaliador para assinatura vêm da seção Avaliador.
+      </div>
+      <div className={CAMPO}>
+        <label htmlFor="cf-descricao" className={LABEL}>
+          Considerações finais
+        </label>
+        <textarea
+          id="cf-descricao"
+          value={texto(conteudo.descricao)}
+          onChange={(e) => atualizar({ descricao: e.target.value })}
+          rows={4}
+          className={TEXTAREA}
+          placeholder={TEXTO_PADRAO_CONSIDERACOES}
+        />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className={CAMPO}>
+          <label htmlFor="cf-cidade" className={LABEL}>
+            Cidade <Obrigatorio />
+          </label>
+          <Input
+            id="cf-cidade"
+            value={texto(conteudo.cidade_parecer)}
+            onChange={(e) => atualizar({ cidade_parecer: e.target.value })}
+            placeholder="Ex: Belo Horizonte, MG"
+            className={INPUT}
+          />
+        </div>
+        <div className={CAMPO}>
+          <label htmlFor="cf-data" className={LABEL}>
+            Data do documento <Obrigatorio />
+          </label>
+          <Input
+            id="cf-data"
+            value={texto(conteudo.data_parecer)}
+            onChange={(e) => atualizar({ data_parecer: applyDateMask(e.target.value) })}
+            placeholder="dd/mm/aaaa"
+            inputMode="numeric"
+            className={INPUT}
+          />
         </div>
       </div>
     </div>

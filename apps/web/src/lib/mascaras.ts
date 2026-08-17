@@ -55,6 +55,14 @@ export function applyDateMask(v: string): string {
   return d;
 }
 
+// Data de hoje em dd/mm/aaaa, para o default do parecer (Consideracoes Finais). Codigo de app
+// (browser), new Date() e permitido aqui, ao contrario dos scripts de workflow.
+export function dataHojeBR(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
 // dd/mm/aaaa -> ISO aaaa-mm-dd, ou null se incompleta ou invalida (ex: 31/02). Para as
 // colunas promovidas de data, que sao date no banco; o jsonb guarda a mascara para exibir.
 export function dataParaIso(v: string): string | null {

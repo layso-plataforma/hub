@@ -18,6 +18,8 @@ Decisão de versionamento do DOCUMENTO (Lote 3.3, Opção 2, aprovada): cada ger
 ### Polimento visual do documento de avaliação (PDF/DOCX)
 Tipografia, espaçamento, cabeçalho, identidade visual da marca. Hoje funcional: barra de seção, tabela de valores, pares chave/valor. Este é o documento que sai da plataforma para o cliente final do avaliador, não é polimento cosmético interno, é a peça que representa a marca Layso e a do avaliador perante terceiros. Prioridade alta assim que o fluxo técnico (3.3b, 3.3c) estiver fechado, antes de qualquer uso real com cliente.
 
+Detalhe específico já observado no 3.3b: layout de fotos respeitando orientação horizontal/vertical, sem sobreposição, como a origem (sis-avaliego) fazia. Hoje as fotos do Do Imóvel saem sobrepostas/cortadas. A origem tratava a orientação (mesmo campo horizontal/vertical que existe no modelo de Vistoria); o documento deve embutir múltiplas fotos, cada uma na orientação correta, legíveis, lado a lado ou empilhadas.
+
 ## Imóveis
 
 ### Edição de imóvel existente

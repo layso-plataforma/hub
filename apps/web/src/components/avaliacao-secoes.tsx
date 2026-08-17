@@ -1110,6 +1110,15 @@ const SELECT_CALC =
 // probatorio, a defasagem silenciosa e perigosa: o avaliador muda uma entrada e nao percebe que o
 // valor no campo ficou velho. Este aviso aparece quando o resultado ao vivo difere (por numero, nao
 // por formato) do que ja esta no campo. A acao de reimportar e o proprio botao "Importar".
+// Numero da etapa na cadeia da Capitalizacao (1 alimenta 2). Badge pequeno, cor de marca suave.
+function PassoNum({ n }: { n: number }) {
+  return (
+    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
+      {n}
+    </span>
+  );
+}
+
 function AvisoImportDesatualizado({ valorAtual, resultado }: { valorAtual: string; resultado: string }) {
   const desatualizado =
     valorAtual.trim() !== '' && currencyToNumber(valorAtual) !== currencyToNumber(resultado);
@@ -1585,49 +1594,60 @@ export function ValoresSecao({ conteudo, onChange, lerSecao }: SecaoProps) {
         <legend className="text-sm font-semibold text-foreground">
           Método da Capitalização da Renda
         </legend>
+        <p className={APOIO}>
+          Duas etapas em cadeia: o aluguel de mercado (1) alimenta a capitalização da renda (2).
+        </p>
 
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">
-            Aluguel de mercado (comparativo de aluguéis)
-          </span>
-          {toggle('cap_comparativa')}
-        </div>
-        {calcAberta === 'cap_comparativa' && (
-          <CalcMediaM2
-            area={area}
-            areaManualInicial={texto(conteudo.cap_comparativa_area)}
-            itensIniciais={capComparativaItens}
-            valorAtual={texto(conteudo.aluguel_capitalizacao)}
-            rotuloValor="Aluguel"
-            rotuloImportar="Importar aluguel"
-            onImportar={(resultado, itens, areaManual) => {
-              atualizar({
-                aluguel_capitalizacao: resultado,
-                cap_comparativa_itens: itens,
-                cap_comparativa_area: areaManual,
-              });
-              setCalcAberta(null);
-            }}
-          />
-        )}
+        <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <PassoNum n={1} />
+              <span className="text-sm font-medium text-foreground">
+                Aluguel de mercado (comparativo de aluguéis)
+              </span>
+            </div>
+            {toggle('cap_comparativa')}
+          </div>
+          {calcAberta === 'cap_comparativa' && (
+            <CalcMediaM2
+              area={area}
+              areaManualInicial={texto(conteudo.cap_comparativa_area)}
+              itensIniciais={capComparativaItens}
+              valorAtual={texto(conteudo.aluguel_capitalizacao)}
+              rotuloValor="Aluguel"
+              rotuloImportar="Importar aluguel"
+              onImportar={(resultado, itens, areaManual) => {
+                atualizar({
+                  aluguel_capitalizacao: resultado,
+                  cap_comparativa_itens: itens,
+                  cap_comparativa_area: areaManual,
+                });
+                setCalcAberta(null);
+              }}
+            />
+          )}
 
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">
-            Capitalização da renda (aluguel ÷ taxa)
-          </span>
-          {toggle('cap_renda')}
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+            <div className="flex items-center gap-2">
+              <PassoNum n={2} />
+              <span className="text-sm font-medium text-foreground">
+                Capitalização da renda (aluguel ÷ taxa)
+              </span>
+            </div>
+            {toggle('cap_renda')}
+          </div>
+          {calcAberta === 'cap_renda' && (
+            <CapRendaCalc
+              aluguelInicial={texto(conteudo.aluguel_capitalizacao)}
+              rateInicial={texto(conteudo.cap_renda_rate)}
+              valorAtual={texto(conteudo.valor_capitalizacao)}
+              onImportar={(resultado, rate) => {
+                atualizar({ valor_capitalizacao: resultado, cap_renda_rate: rate });
+                setCalcAberta(null);
+              }}
+            />
+          )}
         </div>
-        {calcAberta === 'cap_renda' && (
-          <CapRendaCalc
-            aluguelInicial={texto(conteudo.aluguel_capitalizacao)}
-            rateInicial={texto(conteudo.cap_renda_rate)}
-            valorAtual={texto(conteudo.valor_capitalizacao)}
-            onImportar={(resultado, rate) => {
-              atualizar({ valor_capitalizacao: resultado, cap_renda_rate: rate });
-              setCalcAberta(null);
-            }}
-          />
-        )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {campoMoeda('valor_capitalizacao', 'Valor de venda', 'val-capitalizacao')}

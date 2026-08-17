@@ -239,6 +239,7 @@ export type AvaliacaoDetalhe = {
   numero: string;
   situacao: string;
   bloqueada_em: string | null;
+  organizacao_id: string;
   imovel_id: string;
   imoveis: { codigo_interno: string; titulo: string | null } | null;
   avaliacao_secoes: SecaoAvaliacao[];
@@ -249,12 +250,110 @@ export async function fetchAvaliacao(id: string) {
   const { data, error } = await supabase
     .from('avaliacoes')
     .select(
-      'id, numero, situacao, bloqueada_em, imovel_id, imoveis(codigo_interno, titulo), avaliacao_secoes(codigo_secao, ordem, conteudo, concluida)',
+      'id, numero, situacao, bloqueada_em, organizacao_id, imovel_id, imoveis(codigo_interno, titulo), avaliacao_secoes(codigo_secao, ordem, conteudo, concluida)',
     )
     .eq('id', id)
     .single();
   if (error) throw error;
   return data as unknown as AvaliacaoDetalhe;
+}
+
+// --- Fotos do Do Imovel (Lote 3.2). Canal proprio: Storage (bucket privado avaliacoes) mais a
+// tabela avaliacao_anexos, fora do jsonb da secao. Preview por signed URL (TTL 1h). ---
+
+const BUCKET_AVALIACOES = 'avaliacoes';
+const TTL_SIGNED_URL = 3600;
+
+export type FotoImovel = {
+  id: string;
+  caminho_storage: string;
+  nome_original: string | null;
+  legenda: string | null;
+  ordem: number;
+  url: string;
+};
+
+type LinhaFoto = Omit<FotoImovel, 'url'>;
+
+export async function listarFotosImovel(avaliacaoId: string): Promise<FotoImovel[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from('avaliacao_anexos')
+    .select('id, caminho_storage, nome_original, legenda, ordem')
+    .eq('avaliacao_id', avaliacaoId)
+    .eq('codigo_secao', 'do_imovel')
+    .eq('tipo', 'foto')
+    .is('excluido_em', null)
+    .order('ordem', { ascending: true });
+  if (error) throw new Error(error.message);
+  const linhas = (data ?? []) as unknown as LinhaFoto[];
+  if (linhas.length === 0) return [];
+  const { data: assinadas } = await supabase.storage
+    .from(BUCKET_AVALIACOES)
+    .createSignedUrls(linhas.map((l) => l.caminho_storage), TTL_SIGNED_URL);
+  const urlPorCaminho = new Map<string, string>();
+  for (const a of assinadas ?? []) {
+    if (a.path && a.signedUrl) urlPorCaminho.set(a.path, a.signedUrl);
+  }
+  return linhas.map((l) => ({ ...l, url: urlPorCaminho.get(l.caminho_storage) ?? '' }));
+}
+
+export async function uploadFotoImovel(params: {
+  avaliacaoId: string;
+  organizacaoId: string;
+  arquivo: File;
+  caminho: string;
+  ordem: number;
+}): Promise<FotoImovel> {
+  const supabase = createClient();
+  const { avaliacaoId, organizacaoId, arquivo, caminho, ordem } = params;
+  const { error: upErr } = await supabase.storage
+    .from(BUCKET_AVALIACOES)
+    .upload(caminho, arquivo, { contentType: arquivo.type || 'image/jpeg', upsert: false });
+  if (upErr) throw new Error(upErr.message);
+  const { data, error } = await supabase
+    .from('avaliacao_anexos')
+    .insert({
+      organizacao_id: organizacaoId,
+      avaliacao_id: avaliacaoId,
+      tipo: 'foto',
+      codigo_secao: 'do_imovel',
+      caminho_storage: caminho,
+      nome_original: arquivo.name,
+      ordem,
+    } as never)
+    .select('id, caminho_storage, nome_original, legenda, ordem')
+    .single();
+  if (error) {
+    // Rollback do objeto: sem a linha, o objeto viraria orfao no bucket.
+    await supabase.storage.from(BUCKET_AVALIACOES).remove([caminho]);
+    throw new Error(error.message);
+  }
+  const linha = data as unknown as LinhaFoto;
+  const { data: assinada } = await supabase.storage
+    .from(BUCKET_AVALIACOES)
+    .createSignedUrl(caminho, TTL_SIGNED_URL);
+  return { ...linha, url: assinada?.signedUrl ?? '' };
+}
+
+export async function removerFotoImovel(anexoId: string, caminhoStorage: string): Promise<void> {
+  const supabase = createClient();
+  // Soft delete pela RPC SECURITY DEFINER (0019), nao por UPDATE direto. O UPDATE direto de
+  // excluido_em falha na RLS: a policy de SELECT exige excluido_em is null, e o Postgres nao
+  // deixa a linha nova de um UPDATE sair da propria visibilidade (42501, mesmo sem RETURNING).
+  // A RPC ignora RLS e checa avaliacao.editar por dentro. Depois remove o objeto do Storage.
+  const { error } = await supabase.rpc('remover_anexo_avaliacao', { p_anexo_id: anexoId });
+  if (error) throw new Error(error.message);
+  await supabase.storage.from(BUCKET_AVALIACOES).remove([caminhoStorage]);
+}
+
+export async function atualizarLegendaFoto(anexoId: string, legenda: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from('avaliacao_anexos')
+    .update({ legenda } as never)
+    .eq('id', anexoId);
+  if (error) throw new Error(error.message);
 }
 
 // Finalizar: RPC public.concluir_avaliacao (wrapper de app.concluir_avaliacao, 0017/0018).

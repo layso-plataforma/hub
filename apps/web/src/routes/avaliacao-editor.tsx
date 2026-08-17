@@ -354,6 +354,9 @@ function EditorCarregado({ aval, avaliacaoId }: { aval: AvaliacaoDetalhe; avalia
                 conteudo={draftAtivo.conteudo}
                 onChange={(novo) => editar(secaoAtiva, { conteudo: novo })}
                 lerSecao={(codigo) => drafts[codigo]?.conteudo}
+                avaliacaoId={avaliacaoId}
+                organizacaoId={aval.organizacao_id}
+                somenteLeitura={bloqueada}
               />
             ) : (
               <>

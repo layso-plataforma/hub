@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import { Input } from '@layso/core-ui/input';
 import { useCepAutofill } from '@layso/core-ui/use-cep-autofill';
+import {
+  atualizarLegendaFoto,
+  listarFotosImovel,
+  removerFotoImovel,
+  uploadFotoImovel,
+  type FotoImovel,
+} from '../lib/queries';
+import { MAX_FOTOS_IMOVEL, caminhoFoto, comprimirImagem } from '../lib/fotos-imovel';
 import { UF_ESTADOS } from '../lib/imovel-format';
 import { applyCPFMask, applyDateMask, applyRGMask, dataHojeBR, isValidCPF } from '../lib/mascaras';
 import { numeroParaExtenso } from '../lib/numero-extenso';
@@ -37,6 +45,12 @@ export type SecaoProps = {
   // Leitura read-only do conteudo (jsonb) de uma secao irma, dentro do editor. Congelamento
   // acontece na gravacao da propria secao; isto le o draft da sessao, nao o banco ao vivo.
   lerSecao?: (codigo: string) => Record<string, unknown> | undefined;
+  // Contexto para canais fora do jsonb (ex: fotos do Do Imovel em Storage + avaliacao_anexos).
+  avaliacaoId?: string;
+  organizacaoId?: string;
+  // Documento concluido: seccao em leitura. O fieldset do editor ja desabilita inputs; o uploader
+  // de fotos tem drop zone propria (nao e input), entao precisa da flag para travar o drop.
+  somenteLeitura?: boolean;
 };
 
 function texto(v: unknown): string {
@@ -528,7 +542,13 @@ function comporDescricaoImovel(c: Record<string, unknown>): string {
   return partes.length ? `${base}, ${partes.join(', ')}.` : `${base}.`;
 }
 
-export function DoImovelSecao({ conteudo, onChange }: SecaoProps) {
+export function DoImovelSecao({
+  conteudo,
+  onChange,
+  avaliacaoId,
+  organizacaoId,
+  somenteLeitura,
+}: SecaoProps) {
   const set = (campo: string, valor: string) => onChange({ ...conteudo, [campo]: valor });
   const tipo = texto(conteudo.tipo);
   const numericos: [string, string][] = [
@@ -663,6 +683,200 @@ export function DoImovelSecao({ conteudo, onChange }: SecaoProps) {
           className={TEXTAREA}
         />
       </div>
+      {avaliacaoId && organizacaoId ? (
+        <FotosImovel
+          avaliacaoId={avaliacaoId}
+          organizacaoId={organizacaoId}
+          somenteLeitura={somenteLeitura ?? false}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+// Uploader de fotos do Do Imovel (Lote 3.2). Canal proprio: comprime no cliente, sobe ao Storage
+// e grava avaliacao_anexos, fora do jsonb/autosave da secao. Preview por signed URL. Limite de 30
+// so no cliente (risco registrado no BACKLOG). Em somenteLeitura, drop e botoes travados.
+function FotosImovel({
+  avaliacaoId,
+  organizacaoId,
+  somenteLeitura,
+}: {
+  avaliacaoId: string;
+  organizacaoId: string;
+  somenteLeitura: boolean;
+}) {
+  const [fotos, setFotos] = useState<FotoImovel[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [arrastando, setArrastando] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    listarFotosImovel(avaliacaoId)
+      .then((fs) => {
+        if (vivo) setFotos(fs);
+      })
+      .catch((e: unknown) => {
+        if (vivo) setErro(e instanceof Error ? e.message : 'Falha ao carregar as fotos.');
+      })
+      .finally(() => {
+        if (vivo) setCarregando(false);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [avaliacaoId]);
+
+  const enviar = async (lista: FileList | File[]) => {
+    if (somenteLeitura || enviando) return;
+    setErro('');
+    const imagens = Array.from(lista).filter((a) => a.type.startsWith('image/'));
+    if (imagens.length === 0) {
+      setErro('Selecione arquivos de imagem.');
+      return;
+    }
+    const espaco = MAX_FOTOS_IMOVEL - fotos.length;
+    if (espaco <= 0) {
+      setErro(`Limite de ${MAX_FOTOS_IMOVEL} fotos atingido.`);
+      return;
+    }
+    const aEnviar = imagens.slice(0, espaco);
+    if (imagens.length > espaco) {
+      setErro(`Só cabem mais ${espaco}; ${imagens.length - espaco} ignorada(s).`);
+    }
+    setEnviando(true);
+    try {
+      let ordem = fotos.length;
+      const novas: FotoImovel[] = [];
+      for (const arq of aEnviar) {
+        const comprimida = await comprimirImagem(arq);
+        const caminho = caminhoFoto(organizacaoId, avaliacaoId, arq.name);
+        const foto = await uploadFotoImovel({ avaliacaoId, organizacaoId, arquivo: comprimida, caminho, ordem });
+        novas.push(foto);
+        ordem += 1;
+      }
+      setFotos((prev) => [...prev, ...novas]);
+    } catch (e: unknown) {
+      setErro(e instanceof Error ? e.message : 'Falha ao enviar a foto.');
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const remover = async (foto: FotoImovel) => {
+    if (somenteLeitura) return;
+    setErro('');
+    try {
+      await removerFotoImovel(foto.id, foto.caminho_storage);
+      setFotos((prev) => prev.filter((f) => f.id !== foto.id));
+    } catch (e: unknown) {
+      setErro(e instanceof Error ? e.message : 'Falha ao remover a foto.');
+    }
+  };
+
+  const salvarLegenda = (foto: FotoImovel, legenda: string) => {
+    setFotos((prev) => prev.map((f) => (f.id === foto.id ? { ...f, legenda } : f)));
+    void atualizarLegendaFoto(foto.id, legenda).catch((e: unknown) =>
+      setErro(e instanceof Error ? e.message : 'Falha ao salvar a legenda.'),
+    );
+  };
+
+  const cheio = fotos.length >= MAX_FOTOS_IMOVEL;
+
+  return (
+    <div className={CAMPO}>
+      <div className="flex items-center justify-between">
+        <label className={LABEL}>Fotos do imóvel</label>
+        <span className={APOIO}>
+          {fotos.length}/{MAX_FOTOS_IMOVEL}
+        </span>
+      </div>
+
+      {!somenteLeitura ? (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!cheio) setArrastando(true);
+          }}
+          onDragLeave={() => setArrastando(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setArrastando(false);
+            if (!cheio) void enviar(e.dataTransfer.files);
+          }}
+          className={`flex flex-col items-center justify-center gap-2 rounded-md border border-dashed p-6 text-center ${
+            arrastando ? 'border-primary bg-primary-soft' : 'border-border bg-muted/40'
+          } ${cheio ? 'opacity-50' : ''}`}
+        >
+          <ImagePlus className="size-6 text-muted-foreground" />
+          <p className={APOIO}>
+            {cheio ? 'Limite de 30 fotos atingido.' : 'Arraste imagens aqui ou'}{' '}
+            {!cheio ? (
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                className="font-medium text-primary hover:underline"
+              >
+                selecione do computador
+              </button>
+            ) : null}
+          </p>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files) void enviar(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          {enviando ? <p className={APOIO}>Enviando…</p> : null}
+        </div>
+      ) : null}
+
+      {erro ? <p className="text-xs font-medium text-destructive">{erro}</p> : null}
+
+      {carregando ? (
+        <p className={APOIO}>Carregando fotos…</p>
+      ) : fotos.length === 0 ? (
+        <p className={APOIO}>Nenhuma foto ainda.</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {fotos.map((foto) => (
+            <div key={foto.id} className="flex flex-col gap-1.5 rounded-md border border-border p-2">
+              <div className="relative">
+                <img
+                  src={foto.url}
+                  alt={foto.nome_original ?? 'Foto do imóvel'}
+                  className="h-28 w-full rounded object-cover"
+                />
+                {!somenteLeitura ? (
+                  <button
+                    type="button"
+                    onClick={() => void remover(foto)}
+                    aria-label="Remover foto"
+                    className="absolute right-1 top-1 rounded-full bg-background/90 p-1 text-muted-foreground hover:text-destructive"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                ) : null}
+              </div>
+              <Input
+                value={foto.legenda ?? ''}
+                onChange={(e) => salvarLegenda(foto, e.target.value)}
+                placeholder="Legenda"
+                disabled={somenteLeitura}
+                className="h-8 text-xs"
+              />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -3222,6 +3222,10 @@ export type Database = {
         Args: { p_avaliacao_id: string }
         Returns: undefined
       }
+      remover_anexo_avaliacao: {
+        Args: { p_anexo_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

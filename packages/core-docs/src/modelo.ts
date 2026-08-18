@@ -13,7 +13,6 @@ export type Bloco =
       total?: string[];
       alinhamento?: Array<'esquerda' | 'direita'>;
     }
-  | { tipo: 'imagens'; itens: Array<{ dados: Buffer; legenda: string | null }> }
   // Lote 4.2: componentes especiais. Reapresentacao visual dos mesmos campos, sem mudar valor.
   // Do Imovel: box com titulo de areas centralizado + texto descritivo.
   | { tipo: 'caixaImovel'; titulo: string; texto: string }
@@ -54,6 +53,8 @@ export type DocumentoModelo = {
   secoes: SecaoDocumento[];
   // Fecho: "{cidade}, {data}", assinatura do avaliador e o registro no conselho (ABNT).
   fecho: { local: string; data: string; avaliador: string; registro: string };
+  // Anexo fotografico (Lote 4.3), renderizado depois da assinatura, agrupado por orientacao.
+  anexoFotos: Array<{ dados: Buffer; legenda: string | null }>;
 };
 
 // Entrada da montagem: colunas promovidas de avaliacoes + jsonb das secoes por codigo + fotos +

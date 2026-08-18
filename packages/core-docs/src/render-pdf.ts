@@ -9,6 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
+import { orientacaoFoto } from './imagem';
 import type { Bloco, DocumentoModelo } from './modelo';
 
 // Fonte embutida com subset. Documento probatorio com hash de integridade nao pode depender de
@@ -83,6 +84,7 @@ export function renderizarPdf(doc: DocumentoModelo): Promise<Buffer> {
     }
 
     desenharFecho(pdf, doc, largura);
+    renderAnexo(pdf, doc.anexoFotos, marca, largura);
     carimbarPaginas(pdf, doc, largura);
     pdf.end();
   });
@@ -144,7 +146,7 @@ function desenharTituloSecao(
   largura: number,
 ): void {
   garantirEspaco(pdf, 66);
-  const rotulo = numero.includes('.') ? `${numero} ${titulo}` : `${numero}. ${titulo}`;
+  const rotulo = numero === '' ? titulo : numero.includes('.') ? `${numero} ${titulo}` : `${numero}. ${titulo}`;
   pdf.moveDown(0.6);
   pdf.font(FONTE_BOLD).fontSize(13).fillColor(COR_TEXTO);
   pdf.text(rotulo, MARGEM.lado, pdf.y, { width: largura });
@@ -310,7 +312,7 @@ function alturaBloco(pdf: PDFKit.PDFDocument, bloco: Bloco, largura: number): nu
     const hT = bloco.texto ? pdf.heightOfString(bloco.texto, { width: largura - 14, align: 'justify' }) : 0;
     return 20 + (hT ? hT + 10 : 0) + 8;
   }
-  return bloco.itens.length * 185;
+  return 0;
 }
 
 function renderBloco(pdf: PDFKit.PDFDocument, bloco: Bloco, largura: number, marca: string): void {
@@ -353,20 +355,6 @@ function renderBloco(pdf: PDFKit.PDFDocument, bloco: Bloco, largura: number, mar
   if (bloco.tipo === 'badgeGrau') {
     renderBadgeGrau(pdf, bloco, largura, marca);
     return;
-  }
-  // imagens
-  for (const img of bloco.itens) {
-    garantirEspaco(pdf, 180);
-    try {
-      pdf.image(img.dados, MARGEM.lado, pdf.y, { fit: [largura, 160], align: 'center' });
-      pdf.moveDown(0.2);
-    } catch {
-      // imagem invalida: ignora, nao derruba o documento
-    }
-    if (img.legenda) {
-      pdf.font(FONTE).fillColor(COR_APOIO).fontSize(9).text(img.legenda, { width: largura, align: 'center' });
-    }
-    pdf.moveDown(0.5);
   }
 }
 
@@ -571,4 +559,68 @@ function renderBadgeGrau(
     pdf.font(FONTE).fontSize(10).fillColor(COR_TEXTO).text(bloco.texto, MARGEM.lado + 12, yT, { width: largura - 14, align: 'justify' });
   }
   pdf.moveDown(0.6);
+}
+
+// Anexo fotografico (Lote 4.3): comeca em pagina nova, depois da assinatura. Agrupa por orientacao,
+// Verticais e Horizontais; cada grupo so aparece se tiver foto.
+function renderAnexo(
+  pdf: PDFKit.PDFDocument,
+  fotos: Array<{ dados: Buffer; legenda: string | null }>,
+  marca: string,
+  largura: number,
+): void {
+  if (fotos.length === 0) return;
+  const verticais = fotos.filter((f) => orientacaoFoto(f.dados) === 'vertical');
+  const horizontais = fotos.filter((f) => orientacaoFoto(f.dados) === 'horizontal');
+  pdf.addPage();
+  if (verticais.length > 0)
+    renderGrupoFotos(pdf, 'Anexo Fotográfico – Verticais', verticais, 'vertical', marca, largura);
+  if (horizontais.length > 0)
+    renderGrupoFotos(pdf, 'Anexo Fotográfico – Horizontais', horizontais, 'horizontal', marca, largura);
+}
+
+// Grid de 3 colunas. Cada foto numa caixa arredondada (recorte + cover), legenda abaixo. A linha de
+// 3 e atomica: garantirEspaco reserva a altura toda antes de desenhar, entao nunca corta na borda
+// da pagina nem sobrepoe o rodape.
+function renderGrupoFotos(
+  pdf: PDFKit.PDFDocument,
+  titulo: string,
+  fotos: Array<{ dados: Buffer; legenda: string | null }>,
+  orientacao: 'vertical' | 'horizontal',
+  marca: string,
+  largura: number,
+): void {
+  desenharTituloSecao(pdf, '', titulo, marca, largura);
+  const colunas = 3;
+  const gutter = 12;
+  const colW = (largura - gutter * (colunas - 1)) / colunas;
+  const boxH = orientacao === 'vertical' ? colW * 1.33 : colW * 0.7;
+  for (let i = 0; i < fotos.length; i += colunas) {
+    const linha = fotos.slice(i, i + colunas);
+    pdf.font(FONTE).fontSize(8);
+    const legH = linha.reduce(
+      (m, f) => (f.legenda ? Math.max(m, pdf.heightOfString(f.legenda, { width: colW, align: 'center' })) : m),
+      0,
+    );
+    const rowH = boxH + (legH ? legH + 4 : 0) + 12;
+    garantirEspaco(pdf, rowH);
+    const y = pdf.y;
+    linha.forEach((f, c) => {
+      const x = MARGEM.lado + c * (colW + gutter);
+      pdf.save();
+      pdf.roundedRect(x, y, colW, boxH, 6).clip();
+      try {
+        pdf.image(f.dados, x, y, { cover: [colW, boxH], align: 'center', valign: 'center' });
+      } catch {
+        // imagem invalida: ignora, a borda ainda desenha
+      }
+      pdf.restore();
+      pdf.roundedRect(x, y, colW, boxH, 6).lineWidth(0.75).stroke(COR_BORDA);
+      if (f.legenda) {
+        pdf.font(FONTE).fontSize(8).fillColor(COR_APOIO).text(f.legenda, x, y + boxH + 4, { width: colW, align: 'center' });
+      }
+    });
+    pdf.y = y + rowH;
+  }
+  pdf.moveDown(0.4);
 }

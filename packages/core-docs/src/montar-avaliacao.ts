@@ -175,7 +175,6 @@ export function montarDocumentoAvaliacao(dados: DadosAvaliacao): DocumentoModelo
         val('do_imovel', 'area_construida'),
         val('do_imovel', 'descricao'),
       ),
-      dados.fotos.length > 0 ? { tipo: 'imagens', itens: dados.fotos } : null,
     ]),
     // 8. Situacao Documental
     secao('8', 'Situação Documental', [paragrafo(val('situacao_documental', 'descricao'))]),
@@ -280,5 +279,6 @@ export function montarDocumentoAvaliacao(dados: DadosAvaliacao): DocumentoModelo
       avaliador: val('avaliador', 'nome'),
       registro,
     },
+    anexoFotos: dados.fotos,
   };
 }

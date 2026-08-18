@@ -22,6 +22,7 @@ import {
   VerticalAlign,
   WidthType,
 } from 'docx';
+import { dimensoesImagem, orientacaoFoto } from './imagem';
 import type { Bloco, DocumentoModelo } from './modelo';
 
 const COR_TEXTO = '0F172A';
@@ -308,32 +309,93 @@ function blocoParaParagrafos(bloco: Bloco, cor: string): Array<Paragraph | Table
       );
     return saida;
   }
-  // imagens
-  const paras: Paragraph[] = [];
-  for (const img of bloco.itens) {
-    paras.push(
+  return [];
+}
+
+// Anexo fotografico (Lote 4.3) em DOCX: heading por orientacao + grid de 3 colunas por tabela.
+// Cada grupo so aparece se tiver foto; linha de 3 nao parte entre paginas (cantSplit).
+function tamanhoImagemDocx(buf: Buffer): { width: number; height: number } {
+  const d = dimensoesImagem(buf);
+  if (!d || d.largura === 0 || d.altura === 0) return { width: 150, height: 150 };
+  const asp = d.altura / d.largura;
+  if (asp > 1) {
+    const h = 200;
+    return { width: Math.round(h / asp), height: h };
+  }
+  const w = 180;
+  return { width: w, height: Math.round(w * asp) };
+}
+
+function grupoAnexoDocx(
+  titulo: string,
+  fotos: Array<{ dados: Buffer; legenda: string | null }>,
+  cor: string,
+): Array<Paragraph | Table> {
+  const heading = new Paragraph({
+    spacing: { before: 280, after: 120 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: cor, space: 4 } },
+    keepNext: true,
+    children: [new TextRun({ text: titulo, bold: true, color: COR_TEXTO, size: 27 })],
+  });
+  const celula = (f: { dados: Buffer; legenda: string | null }) => {
+    const tam = tamanhoImagemDocx(f.dados);
+    const filhos: Paragraph[] = [
       new Paragraph({
         alignment: AlignmentType.CENTER,
         children: [
-          new ImageRun({
-            data: img.dados,
-            type: tipoImagem(img.dados),
-            transformation: { width: 360, height: 240 },
-          }),
+          new ImageRun({ data: f.dados, type: tipoImagem(f.dados), transformation: tam }),
         ],
       }),
-    );
-    if (img.legenda) {
-      paras.push(
+    ];
+    if (f.legenda)
+      filhos.push(
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: img.legenda, italics: true, size: 18, color: COR_APOIO })],
-          spacing: { after: 120 },
+          spacing: { after: 80 },
+          children: [new TextRun({ text: f.legenda, size: 16, color: COR_APOIO })],
         }),
       );
-    }
+    return new TableCell({
+      width: { size: 33.33, type: WidthType.PERCENTAGE },
+      borders: BORDAS_ZERO,
+      margins: { top: 60, bottom: 60, left: 60, right: 60 },
+      children: filhos,
+    });
+  };
+  const linhas: TableRow[] = [];
+  for (let i = 0; i < fotos.length; i += 3) {
+    const grupo = fotos.slice(i, i + 3);
+    while (grupo.length < 3) grupo.push({ dados: Buffer.alloc(0), legenda: null });
+    linhas.push(
+      new TableRow({
+        cantSplit: true,
+        children: grupo.map((f) =>
+          f.dados.length === 0
+            ? new TableCell({ width: { size: 33.33, type: WidthType.PERCENTAGE }, borders: BORDAS_ZERO, children: [new Paragraph({ text: '' })] })
+            : celula(f),
+        ),
+      }),
+    );
   }
-  return paras;
+  return [
+    heading,
+    new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: BORDAS_ZERO, rows: linhas }),
+    espacador(),
+  ];
+}
+
+function anexoDocx(
+  fotos: Array<{ dados: Buffer; legenda: string | null }>,
+  cor: string,
+): Array<Paragraph | Table> {
+  if (fotos.length === 0) return [];
+  const verticais = fotos.filter((f) => orientacaoFoto(f.dados) === 'vertical');
+  const horizontais = fotos.filter((f) => orientacaoFoto(f.dados) === 'horizontal');
+  const saida: Array<Paragraph | Table> = [];
+  if (verticais.length > 0) saida.push(...grupoAnexoDocx('Anexo Fotográfico – Verticais', verticais, cor));
+  if (horizontais.length > 0)
+    saida.push(...grupoAnexoDocx('Anexo Fotográfico – Horizontais', horizontais, cor));
+  return saida;
 }
 
 // Capa: logo, titulo grande, regua da marca, subtitulo ABNT, local/data. Secao propria, limpa.
@@ -516,6 +578,7 @@ export async function renderizarDocx(doc: DocumentoModelo): Promise<Buffer> {
     }
   }
   for (const p of fecho(doc)) corpo.push(p);
+  for (const p of anexoDocx(doc.anexoFotos, cor)) corpo.push(p);
 
   // Cabecalho do corpo: nome da org centralizado + regua cinza.
   const cabecalho = new Header({

@@ -3,7 +3,13 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { montarDocumentoAvaliacao, renderizarDocx, renderizarPdf, type Marca } from '@layso/core-docs';
+import {
+  montarDocumentoAvaliacao,
+  renderizarDocx,
+  renderizarPdf,
+  type DadosAvaliacao,
+  type Marca,
+} from '@layso/core-docs';
 import {
   caminhoDocumento,
   montarDadosAvaliacao,
@@ -39,6 +45,56 @@ app.use(
 );
 
 app.get('/health', (c) => c.json({ ok: true }));
+
+// TEMPORARIO (remover apos confirmar a fonte na Vercel): diagnostico do bundle de fonte. Sem JWT,
+// sem banco. Renderiza um PDF de fixture pelo MESMO core-docs/renderizarPdf que a rota real usa,
+// entao prova que a fonte embutida (base64) sobrevive ao empacotamento da Vercel. Uso:
+//   curl -s https://SEU-PREVIEW.vercel.app/diagnostico/documento -o vercel.pdf && pdffonts vercel.pdf
+// Criterio de aceite: pdffonts mostra DejaVu com emb yes, sub yes.
+const DIAGNOSTICO_FIXTURE: DadosAvaliacao = {
+  numero: 'DIAGNOSTICO',
+  finalidade: 'diagnóstico de embutimento de fonte no bundle da Vercel.',
+  metodologia: 'Método comparativo direto de dados de mercado.',
+  data_vistoria: '2026-05-14',
+  data_referencia: '2026-05-14',
+  data_conclusao: '2026-05-14',
+  valor_total: 2500000,
+  valor_terreno: null,
+  valor_benfeitorias: null,
+  valor_locacao_sugerido: null,
+  valor_liquidacao_forcada: 2500000,
+  campo_arbitrio_pct: 10,
+  grau_fundamentacao: 3,
+  fotos: [],
+  secoes: {
+    solicitante: { nome: 'Diagnóstico de Fonte', cpf: '000.000.000-00', profissao: 'Engenheiro' },
+    do_imovel: {
+      tipo: 'Casa',
+      area_terreno: '400',
+      area_construida: '400',
+      descricao: 'Verificação de glifos latinos e símbolos: á à â ã ç é ê í ó ô õ ú ü, º ª ±, 400 m².',
+    },
+    justificativa: { grau_fundamentacao: 'Forte', detalhada: 'Verificação in loco e amostragem de mercado.' },
+  },
+  marca: {
+    nome: 'Diagnóstico',
+    corPrimaria: '#064ACB',
+    logo: null,
+    tagline: '',
+    endereco: '',
+    site: '',
+    email: '',
+  },
+};
+
+app.get('/diagnostico/documento', async (c) => {
+  const modelo = montarDocumentoAvaliacao(DIAGNOSTICO_FIXTURE);
+  const pdf = await renderizarPdf(modelo);
+  return c.body(new Uint8Array(pdf), 200, {
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': 'inline; filename="diagnostico.pdf"',
+  });
+});
 
 // Endpoint protegido de referencia. Valida o JWT do header e le o perfil sob RLS,
 // com a anon key mais o Authorization do usuario. Padrao que core-ai e core-fin seguem.

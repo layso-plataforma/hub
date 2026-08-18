@@ -7,20 +7,22 @@
 // e rodape (contato + numero de pagina) estampados por cima via bufferPages, barras de secao na cor
 // da marca e o fecho com assinatura, registro no conselho e local/data.
 
-import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
+import { DEJAVU_SANS, DEJAVU_SANS_BOLD, DEJAVU_SANS_OBLIQUE } from './assets/fontes-embutidas';
 import { orientacaoFoto } from './imagem';
 import type { Bloco, DocumentoModelo } from './modelo';
 
-// Fonte embutida com subset. Documento probatorio com hash de integridade nao pode depender de
-// substituicao de fonte do leitor. DejaVu Sans: cobertura latina completa (inclui m², expoente ²)
-// e licenca livre (Bitstream Vera / Arev). pdfkit faz subset ao embutir (emb:yes, sub:yes).
+// Fonte embutida com subset, em base64 no proprio JS (assets/fontes-embutidas.ts). Sem leitura de
+// disco de proposito: o @vercel/node empacota api/index.ts com esbuild e inlina o core-docs, o que
+// quebraria readFileSync + import.meta.url (caminho relativo perdido apos o bundle). Documento
+// probatorio nao pode depender de fonte do leitor; DejaVu Sans, licenca livre. pdfkit faz subset ao
+// embutir (emb:yes, sub:yes).
 const FONTE = 'DocSans';
 const FONTE_BOLD = 'DocSans-Bold';
 const FONTE_ITALIC = 'DocSans-Italic';
-const TTF_REGULAR = readFileSync(new URL('./assets/fonts/DejaVuSans.ttf', import.meta.url));
-const TTF_BOLD = readFileSync(new URL('./assets/fonts/DejaVuSans-Bold.ttf', import.meta.url));
-const TTF_ITALIC = readFileSync(new URL('./assets/fonts/DejaVuSans-Oblique.ttf', import.meta.url));
+const TTF_REGULAR = Buffer.from(DEJAVU_SANS, 'base64');
+const TTF_BOLD = Buffer.from(DEJAVU_SANS_BOLD, 'base64');
+const TTF_ITALIC = Buffer.from(DEJAVU_SANS_OBLIQUE, 'base64');
 
 const MARGEM = { topo: 74, base: 74, lado: 56 };
 const COR_TEXTO = '#0F172A';

@@ -5,18 +5,43 @@
 export type Bloco =
   | { tipo: 'paragrafo'; texto: string }
   | { tipo: 'pares'; itens: Array<{ chave: string; valor: string }> }
-  | { tipo: 'tabela'; cabecalho: string[]; linhas: string[][] }
-  | { tipo: 'imagens'; itens: Array<{ dados: Buffer; legenda: string | null }> };
+  | {
+      // tabela: com linha final destacada (total) e alinhamento por coluna, opcionais.
+      tipo: 'tabela';
+      cabecalho: string[];
+      linhas: string[][];
+      total?: string[];
+      alinhamento?: Array<'esquerda' | 'direita'>;
+    }
+  | { tipo: 'imagens'; itens: Array<{ dados: Buffer; legenda: string | null }> }
+  // Lote 4.2: componentes especiais. Reapresentacao visual dos mesmos campos, sem mudar valor.
+  // Do Imovel: box com titulo de areas centralizado + texto descritivo.
+  | { tipo: 'caixaImovel'; titulo: string; texto: string }
+  // Fatores: dois boxes lado a lado, valorizantes (verde) e depreciantes (vermelho).
+  | { tipo: 'fatores'; valorizantes: string[]; depreciantes: string[] }
+  // Conclusao: box grande com valor em destaque, extenso e campo de arbitrio (nota +-X%).
+  | { tipo: 'destaqueValor'; rotulo: string; valor: string; extenso: string; nota: string }
+  // Liquidacao: box compacto com a frase, o valor e o extenso.
+  | { tipo: 'liquidacao'; texto: string; valor: string; extenso: string }
+  // Fundamentacao: badge de grau com cor dinamica (nivel 1/2/3) + texto de justificativa.
+  | { tipo: 'badgeGrau'; rotulo: string; nivel: number | null; texto: string };
 
 export type SecaoDocumento = {
+  // Numero da secao no laudo: "1", "10.1", etc. O renderer monta "1. Titulo" ou "10.1 Titulo".
+  numero: string;
   titulo: string;
   blocos: Bloco[];
 };
 
 export type Marca = {
   nome: string;
-  corPrimaria: string; // hex, ex "#064ACB"
+  corPrimaria: string; // hex, ex "#064ACB". Mesma fonte do --brand do app (organizacoes.cor_primaria).
   logo: Buffer | null;
+  // Contato da org para o rodape de pagina. Omitido gracioso quando vazio.
+  tagline: string;
+  endereco: string;
+  site: string;
+  email: string;
 };
 
 export type DocumentoModelo = {
@@ -24,9 +49,11 @@ export type DocumentoModelo = {
   titulo: string;
   numero: string;
   marca: Marca;
+  // Capa: subtitulo ABNT e local/data no rodape da capa.
+  capa: { subtitulo: string; local: string; data: string };
   secoes: SecaoDocumento[];
-  // Linha de fecho: "{cidade}, {data}" e a assinatura do avaliador.
-  fecho: { local: string; data: string; avaliador: string };
+  // Fecho: "{cidade}, {data}", assinatura do avaliador e o registro no conselho (ABNT).
+  fecho: { local: string; data: string; avaliador: string; registro: string };
 };
 
 // Entrada da montagem: colunas promovidas de avaliacoes + jsonb das secoes por codigo + fotos +

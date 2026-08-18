@@ -168,13 +168,72 @@ app.post('/avaliacoes/:id/documento', async (c) => {
 
   const { data: org } = await supabase
     .from('organizacoes')
-    .select('nome, cor_primaria')
+    .select('nome_fantasia, razao_social, cor_primaria, logo_url, email_contato, dominio_proprio')
     .eq('id', cab.organizacao_id)
     .maybeSingle();
+  const o = org as {
+    nome_fantasia?: string | null;
+    razao_social?: string | null;
+    cor_primaria?: string | null;
+    logo_url?: string | null;
+    email_contato?: string | null;
+    dominio_proprio?: string | null;
+  } | null;
+
+  // Endereco da org (tabela propria), primeira linha ativa, para o rodape de pagina.
+  const { data: end } = await supabase
+    .from('enderecos')
+    .select('logradouro, numero, bairro, cidade, uf, cep')
+    .eq('organizacao_id', cab.organizacao_id)
+    .is('excluido_em', null)
+    .order('criado_em', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  const e = end as {
+    logradouro?: string | null;
+    numero?: string | null;
+    bairro?: string | null;
+    cidade?: string | null;
+    uf?: string | null;
+    cep?: string | null;
+  } | null;
+  const enderecoLinha = e
+    ? [
+        e.logradouro,
+        e.numero,
+        e.bairro,
+        [e.cidade, e.uf].filter(Boolean).join('/'),
+        e.cep,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : '';
+
+  // Logo da org: baixa os bytes de logo_url (http/https) para a capa do documento. Defensivo:
+  // qualquer falha, tipo nao-imagem ou tamanho excessivo deixa o logo nulo, sem derrubar a geracao.
+  let logo: Buffer | null = null;
+  const logoUrl = o?.logo_url ?? '';
+  if (/^https?:\/\//i.test(logoUrl)) {
+    try {
+      const resp = await fetch(logoUrl);
+      const ct = resp.headers.get('content-type') ?? '';
+      if (resp.ok && /image\/(png|jpe?g)/i.test(ct)) {
+        const ab = await resp.arrayBuffer();
+        if (ab.byteLength <= 2_000_000) logo = Buffer.from(ab);
+      }
+    } catch {
+      // logo indisponivel nao derruba a geracao
+    }
+  }
+
   const marca: Marca = {
-    nome: (org as { nome?: string } | null)?.nome ?? '',
-    corPrimaria: (org as { cor_primaria?: string | null } | null)?.cor_primaria ?? '#064ACB',
-    logo: null,
+    nome: o?.nome_fantasia ?? o?.razao_social ?? '',
+    corPrimaria: o?.cor_primaria ?? '#064ACB',
+    logo,
+    tagline: '',
+    endereco: enderecoLinha,
+    site: o?.dominio_proprio ?? '',
+    email: o?.email_contato ?? '',
   };
 
   // Monta uma vez, renderiza os DOIS formatos do mesmo modelo (D6: modelo intermediario).

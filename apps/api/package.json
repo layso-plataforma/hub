@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/dev.ts",
     "build": "tsc --noEmit",
-    "vercel-build": "node build.mjs",
+    "build:fn": "node build.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },

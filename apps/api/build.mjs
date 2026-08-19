@@ -2,7 +2,10 @@
 // O core-docs (e nossos modulos src) entram inlinados, porque sao TS de workspace e nao resolvem
 // em runtime sem bundle. As deps npm (pdfkit, docx, supabase, hono, zod) ficam externas e sao
 // incluidas pelo trace de arquivos da Vercel, do mesmo jeito que numa function comum.
-// Roda no vercel-build; independe de o @vercel/node empacotar ou nao.
+//
+// Rodar: pnpm --filter api build:fn. O api/index.mjs resultante e COMMITADO e e a propria function
+// que a Vercel detecta e roteia (a deteccao de functions e do source do repo, nao do output de um
+// build). Regerar e recomitar sempre que src/app.ts ou o core-docs mudarem.
 
 import { build } from 'esbuild';
 

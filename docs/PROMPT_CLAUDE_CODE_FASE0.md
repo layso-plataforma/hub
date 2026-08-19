@@ -9,9 +9,9 @@ Atue como desenvolvedor sênior do projeto Layso. Português do Brasil, linguage
 Leia antes de escrever qualquer linha:
 - `docs/CONTEXTO_MESTRE_plataforma.md`
 - `docs/ARQUITETURA_DADOS_FASE0.md`
-- `docs/PADROES_NEXTJS.md`
+- `docs/PADROES_VITE_SPA.md`
 
-O terceiro documento substitui a decisão sobre Next.js do Contexto Mestre. Em caso de conflito entre eles, `PADROES_NEXTJS.md` vence.
+O terceiro documento substitui a decisão sobre Next.js do Contexto Mestre. Em caso de conflito entre eles, `PADROES_VITE_SPA.md` vence.
 
 ## Objetivo desta sessão
 
@@ -30,7 +30,7 @@ Monorepo em Next.js com App Router, schema aplicado e RLS provada.
 
 ## Etapas
 
-**Etapa 1.** Monorepo conforme a seção 3 de `PADROES_NEXTJS.md`. pnpm workspaces, Turborepo, TypeScript compartilhado, ESLint, Prettier. Apenas estrutura, sem código de aplicação.
+**Etapa 1.** Monorepo conforme a seção 3 de `PADROES_VITE_SPA.md`. pnpm workspaces, Turborepo, TypeScript compartilhado, ESLint, Prettier. Apenas estrutura, sem código de aplicação.
 
 **Etapa 2.** `apps/web` com Next.js 15, App Router, Tailwind e shadcn/ui. Rota raiz respondendo. Nada além disso.
 

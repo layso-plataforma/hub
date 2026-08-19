@@ -1,0 +1,647 @@
+{
+  "design_system": {
+    "name": "Layso Design System",
+    "version": "1.0",
+    "product": {
+      "name": "Layso",
+      "type": "SaaS B2B",
+      "segment": "Gestão imobiliária",
+      "market": "Brasil",
+      "principles": [
+        "Alta densidade de informação com baixa carga visual",
+        "Hierarquia clara",
+        "Consistência entre desktop e mobile",
+        "Poucos elementos decorativos",
+        "Componentes funcionais e reutilizáveis",
+        "Ações primárias facilmente identificáveis",
+        "Uso disciplinado de cor",
+        "Interfaces adequadas para uso repetitivo diário"
+      ]
+    },
+    "visual_direction": {
+      "style": [
+        "minimalista",
+        "profissional",
+        "clean",
+        "preciso",
+        "funcional",
+        "enterprise",
+        "contemporâneo"
+      ],
+      "reference_principles": [
+        "hierarquia tipográfica contida",
+        "uso generoso de branco",
+        "bordas discretas",
+        "baixa elevação",
+        "uma única cor dominante para ações",
+        "densidade controlada",
+        "consistência estrutural"
+      ],
+      "avoid": [
+        "gradientes decorativos excessivos",
+        "glassmorphism",
+        "sombras pesadas",
+        "cards excessivamente destacados",
+        "tipografia exageradamente pesada",
+        "cores competindo entre si",
+        "elementos puramente decorativos dentro do dashboard",
+        "bordas muito arredondadas em componentes densos"
+      ]
+    },
+    "colors": {
+      "brand": {
+        "primary": "#064ACB",
+        "primary_hover": "#043EAD",
+        "primary_active": "#03358F",
+        "primary_soft": "#EEF4FF",
+        "primary_border": "#C9D9FA"
+      },
+      "navigation": {
+        "sidebar": "#071A3A",
+        "sidebar_deep": "#05142D",
+        "sidebar_active": "#123B80",
+        "sidebar_hover": "#0D2D62",
+        "sidebar_text": "#FFFFFF",
+        "sidebar_muted": "#A9B7CE"
+      },
+      "surface": {
+        "canvas": "#F8FAFC",
+        "background": "#FFFFFF",
+        "surface": "#FFFFFF",
+        "surface_subtle": "#F7F9FC",
+        "surface_muted": "#F1F4F8"
+      },
+      "text": {
+        "primary": "#071735",
+        "secondary": "#475569",
+        "muted": "#718096",
+        "placeholder": "#8290A7",
+        "inverse": "#FFFFFF",
+        "link": "#064ACB"
+      },
+      "border": {
+        "default": "#DCE3ED",
+        "subtle": "#E8EDF3",
+        "strong": "#CBD5E1",
+        "focus": "#064ACB"
+      },
+      "semantic": {
+        "success": "#159447",
+        "success_background": "#EAF8EF",
+        "warning": "#D98A00",
+        "warning_background": "#FFF5DE",
+        "danger": "#DC2626",
+        "danger_background": "#FEECEC",
+        "info": "#2563EB",
+        "info_background": "#EAF1FF",
+        "neutral": "#64748B",
+        "neutral_background": "#F1F3F5"
+      }
+    },
+    "typography": {
+      "font_family": {
+        "primary": "Inter",
+        "fallback": [
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "Segoe UI",
+          "Roboto",
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ]
+      },
+      "weights": {
+        "regular": 400,
+        "medium": 500,
+        "semibold": 600,
+        "bold": 700
+      },
+      "desktop": {
+        "page_title": {
+          "size": "24px",
+          "weight": 600,
+          "line_height": "32px"
+        },
+        "section_title": {
+          "size": "18px",
+          "weight": 600,
+          "line_height": "26px"
+        },
+        "card_title": {
+          "size": "16px",
+          "weight": 600,
+          "line_height": "24px"
+        },
+        "body": {
+          "size": "14px",
+          "weight": 400,
+          "line_height": "21px"
+        },
+        "label": {
+          "size": "13px",
+          "weight": 500,
+          "line_height": "18px"
+        },
+        "table": {
+          "size": "13px",
+          "weight": 400,
+          "line_height": "18px"
+        },
+        "caption": {
+          "size": "12px",
+          "weight": 400,
+          "line_height": "16px"
+        },
+        "button": {
+          "size": "14px",
+          "weight": 500,
+          "line_height": "20px"
+        }
+      },
+      "mobile": {
+        "page_title": {
+          "size": "22px",
+          "weight": 600,
+          "line_height": "28px"
+        },
+        "section_title": {
+          "size": "18px",
+          "weight": 600,
+          "line_height": "24px"
+        },
+        "body": {
+          "size": "15px",
+          "weight": 400,
+          "line_height": "22px"
+        },
+        "label": {
+          "size": "13px",
+          "weight": 500,
+          "line_height": "18px"
+        },
+        "caption": {
+          "size": "12px",
+          "weight": 400,
+          "line_height": "17px"
+        },
+        "button": {
+          "size": "15px",
+          "weight": 500,
+          "line_height": "20px"
+        }
+      }
+    },
+    "spacing": {
+      "base_unit": "4px",
+      "scale": {
+        "0": "0px",
+        "1": "4px",
+        "2": "8px",
+        "3": "12px",
+        "4": "16px",
+        "5": "20px",
+        "6": "24px",
+        "8": "32px",
+        "10": "40px",
+        "12": "48px",
+        "16": "64px"
+      },
+      "desktop": {
+        "page_padding": "32px",
+        "section_gap": "24px",
+        "card_padding": "20px",
+        "form_gap": "20px",
+        "field_gap": "16px"
+      },
+      "mobile": {
+        "page_padding": "16px",
+        "section_gap": "24px",
+        "card_padding": "16px",
+        "form_gap": "20px",
+        "field_gap": "16px"
+      }
+    },
+    "radius": {
+      "xs": "4px",
+      "sm": "6px",
+      "md": "8px",
+      "lg": "12px",
+      "xl": "16px",
+      "pill": "9999px",
+      "rules": {
+        "inputs": "8px",
+        "buttons": "8px",
+        "cards": "8px",
+        "badges": "9999px",
+        "mobile_cards": "10px"
+      }
+    },
+    "borders": {
+      "default": "1px solid #DCE3ED",
+      "subtle": "1px solid #E8EDF3",
+      "focus": "2px solid #064ACB",
+      "divider": "1px solid #E8EDF3"
+    },
+    "shadows": {
+      "none": "none",
+      "subtle": "0 1px 2px rgba(7, 23, 53, 0.04)",
+      "floating": "0 8px 24px rgba(7, 23, 53, 0.08)",
+      "usage": {
+        "default_components": "none",
+        "dropdown": "floating",
+        "modal": "floating",
+        "mobile_fab": "floating"
+      }
+    },
+    "layout": {
+      "desktop": {
+        "sidebar": {
+          "position": "fixed",
+          "width": "212px",
+          "background": "#071A3A"
+        },
+        "header": {
+          "height": "64px",
+          "position": "sticky"
+        },
+        "content": {
+          "max_width": "none",
+          "padding": "24px 32px 32px"
+        },
+        "grid": {
+          "columns": 12,
+          "gap": "24px"
+        }
+      },
+      "mobile": {
+        "breakpoint": "< 768px",
+        "sidebar": "drawer",
+        "header": {
+          "height": "64px",
+          "position": "sticky"
+        },
+        "content": {
+          "width": "100%",
+          "padding": "16px"
+        },
+        "grid": {
+          "columns": 1,
+          "gap": "16px"
+        }
+      }
+    },
+    "navigation": {
+      "modules": [
+        "Início",
+        "Imóveis",
+        "Avaliações",
+        "Vistorias",
+        "CRM",
+        "Locação",
+        "Financeiro",
+        "Documentos"
+      ],
+      "secondary": [
+        "Configurações",
+        "Ajuda"
+      ],
+      "desktop": {
+        "type": "sidebar",
+        "icon_size": "20px",
+        "item_height": "44px",
+        "active_indicator": "background",
+        "active_background": "#123B80",
+        "active_text": "#FFFFFF"
+      },
+      "mobile": {
+        "type": "drawer",
+        "trigger": "menu",
+        "top_bar": true
+      }
+    },
+    "components": {
+      "button": {
+        "height": {
+          "desktop": "40px",
+          "mobile": "48px"
+        },
+        "primary": {
+          "background": "#064ACB",
+          "text": "#FFFFFF",
+          "border": "none",
+          "radius": "8px"
+        },
+        "secondary": {
+          "background": "#FFFFFF",
+          "text": "#071735",
+          "border": "1px solid #DCE3ED",
+          "radius": "8px"
+        },
+        "tertiary": {
+          "background": "transparent",
+          "text": "#064ACB",
+          "border": "none"
+        },
+        "danger": {
+          "background": "#DC2626",
+          "text": "#FFFFFF"
+        }
+      },
+      "input": {
+        "height": {
+          "desktop": "42px",
+          "mobile": "48px"
+        },
+        "background": "#FFFFFF",
+        "border": "#DCE3ED",
+        "border_focus": "#064ACB",
+        "radius": "8px",
+        "horizontal_padding": "12px",
+        "required_marker": {
+          "character": "*",
+          "color": "#DC2626"
+        }
+      },
+      "select": {
+        "inherits": "input",
+        "icon": "chevron-down"
+      },
+      "search": {
+        "inherits": "input",
+        "leading_icon": "search",
+        "placeholder_color": "#8290A7"
+      },
+      "card": {
+        "background": "#FFFFFF",
+        "border": "1px solid #E1E7EF",
+        "radius": "8px",
+        "shadow": "none",
+        "padding": "20px"
+      },
+      "table": {
+        "background": "#FFFFFF",
+        "header_background": "#FAFBFC",
+        "header_weight": 600,
+        "row_height": "56px",
+        "divider": "#E8EDF3",
+        "hover_background": "#F8FAFC",
+        "selection": "checkbox",
+        "responsive_strategy": "card-list"
+      },
+      "badge": {
+        "radius": "9999px",
+        "padding": "4px 8px",
+        "font_size": "12px",
+        "font_weight": 500,
+        "variants": {
+          "success": {
+            "background": "#EAF8EF",
+            "text": "#159447"
+          },
+          "warning": {
+            "background": "#FFF5DE",
+            "text": "#D98A00"
+          },
+          "danger": {
+            "background": "#FEECEC",
+            "text": "#DC2626"
+          },
+          "info": {
+            "background": "#EAF1FF",
+            "text": "#2563EB"
+          },
+          "neutral": {
+            "background": "#F1F3F5",
+            "text": "#64748B"
+          }
+        }
+      },
+      "accordion": {
+        "background": "#FFFFFF",
+        "border": "#E1E7EF",
+        "radius": "8px",
+        "header_height": "56px",
+        "indicator": "chevron"
+      },
+      "pagination": {
+        "item_size": "36px",
+        "radius": "8px",
+        "active_border": "#064ACB",
+        "active_text": "#064ACB"
+      },
+      "empty_state": {
+        "alignment": "center",
+        "icon_size": "48px",
+        "icon_color": "#94A3B8",
+        "title_weight": 600,
+        "description_color": "#64748B",
+        "action_type": "secondary"
+      },
+      "fab": {
+        "mobile_only": true,
+        "size": "56px",
+        "radius": "9999px",
+        "background": "#064ACB",
+        "icon_color": "#FFFFFF",
+        "position": "bottom-right"
+      }
+    },
+    "forms": {
+      "principles": [
+        "Campos obrigatórios visualmente identificáveis",
+        "Campos opcionais separados dos essenciais",
+        "Formulários longos divididos em etapas ou seções",
+        "Labels sempre visíveis",
+        "Não depender exclusivamente de placeholder",
+        "Ação principal persistente quando necessário"
+      ],
+      "required": {
+        "marker": "*",
+        "marker_color": "#DC2626"
+      },
+      "optional": {
+        "strategy": "accordion",
+        "badge": "Opcional"
+      },
+      "mobile_long_form": {
+        "strategy": "stepper",
+        "steps_example": [
+          "Dados principais",
+          "Opcionais",
+          "Fotos"
+        ]
+      }
+    },
+    "property_listing": {
+      "desktop": {
+        "presentation": "table",
+        "toolbar": [
+          "busca",
+          "filtros",
+          "limpar filtros",
+          "alternar visualização",
+          "exportar",
+          "novo imóvel"
+        ]
+      },
+      "mobile": {
+        "presentation": "stacked-cards",
+        "toolbar": [
+          "busca",
+          "filtros",
+          "filtros rápidos"
+        ],
+        "card_fields": [
+          "foto",
+          "referência",
+          "endereço",
+          "bairro",
+          "cidade",
+          "tipo",
+          "área",
+          "finalidade",
+          "status",
+          "valor",
+          "ações"
+        ]
+      },
+      "status": [
+        "Disponível",
+        "Em negociação",
+        "Reservado",
+        "Indisponível"
+      ]
+    },
+    "mobile_patterns": {
+      "touch_target_minimum": "44px",
+      "preferred_control_height": "48px",
+      "horizontal_padding": "16px",
+      "bottom_safe_area": true,
+      "table_conversion": "cards",
+      "primary_action": {
+        "create": "floating-action-button",
+        "form": "bottom-action"
+      },
+      "filters": {
+        "primary": "button",
+        "quick_filters": "horizontal chips or selects",
+        "advanced": "bottom sheet"
+      }
+    },
+    "login": {
+      "desktop": {
+        "layout": "split-screen",
+        "form_width": "50%",
+        "visual_width": "50%",
+        "visual": "arquitetura urbana contemporânea em tratamento monocromático azul claro"
+      },
+      "mobile": {
+        "layout": "single-column",
+        "logo_alignment": "center",
+        "visual": "arquitetura urbana suavizada no rodapé",
+        "form_priority": true
+      },
+      "fields": [
+        "E-mail",
+        "Senha"
+      ],
+      "actions": [
+        "Entrar",
+        "Esqueci minha senha",
+        "Entrar com Google"
+      ]
+    },
+    "organization_selector": {
+      "desktop": {
+        "layout": "split-screen"
+      },
+      "mobile": {
+        "layout": "single-column"
+      },
+      "organization_card": {
+        "fields": [
+          "ícone",
+          "nome",
+          "CNPJ ou CRECI",
+          "perfil",
+          "chevron"
+        ],
+        "role_variants": {
+          "Administrador": "info",
+          "Gerente": "success",
+          "Consultor": "warning"
+        }
+      }
+    },
+    "responsive": {
+      "breakpoints": {
+        "mobile": "0-767px",
+        "tablet": "768-1023px",
+        "desktop": "1024-1439px",
+        "wide": "1440px+"
+      },
+      "rules": [
+        {
+          "desktop": "sidebar fixa",
+          "mobile": "menu lateral em drawer"
+        },
+        {
+          "desktop": "tabelas",
+          "mobile": "cards verticais"
+        },
+        {
+          "desktop": "formulários em múltiplas colunas",
+          "mobile": "uma ou duas colunas apenas quando houver espaço"
+        },
+        {
+          "desktop": "ações no cabeçalho",
+          "mobile": "ações prioritárias no topo ou rodapé"
+        },
+        {
+          "desktop": "filtros inline",
+          "mobile": "filtros avançados em bottom sheet"
+        }
+      ]
+    },
+    "accessibility": {
+      "contrast": "WCAG AA mínimo",
+      "touch_target": "44x44px mínimo",
+      "focus_visible": true,
+      "labels_persistent": true,
+      "semantic_status": "cor acompanhada de texto",
+      "required_fields": "asterisco acompanhado de instrução textual",
+      "icons": "não utilizar ícones isolados quando a ação não for universalmente compreensível"
+    },
+    "content_language": {
+      "locale": "pt-BR",
+      "currency": "BRL",
+      "currency_example": "R$ 650.000,00",
+      "rental_example": "R$ 4.200,00/mês",
+      "date_format": "DD/MM/AAAA",
+      "area": "m²"
+    },
+    "iconography": {
+      "style": "outline",
+      "stroke": "1.5-2px",
+      "default_size": "20px",
+      "small_size": "16px",
+      "large_size": "24px",
+      "characteristics": [
+        "simples",
+        "geométrico",
+        "consistente",
+        "sem preenchimentos decorativos"
+      ]
+    },
+    "design_rules": {
+      "accent_usage": "Azul primário reservado para ações, links, seleção e estados ativos.",
+      "surface_usage": "A maior parte da interface deve permanecer branca ou em cinza extremamente claro.",
+      "elevation_usage": "Preferir bordas a sombras para separar superfícies.",
+      "density": "Desktop prioriza densidade; mobile prioriza legibilidade e toque.",
+      "rounding": "Moderado. Evitar aparência excessivamente amigável ou consumer.",
+      "hierarchy": "Título, contexto, controles, conteúdo e ações devem possuir separação visual inequívoca.",
+      "consistency": "O mesmo componente deve manter comportamento, raio, tipografia e semântica em todos os módulos."
+    }
+  }
+}

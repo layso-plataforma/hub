@@ -9,6 +9,9 @@ build/
 .turbo/
 *.tsbuildinfo
 
+# Function serverless empacotada pelo vercel-build (apps/api/build.mjs)
+apps/api/api/index.mjs
+
 # Ambiente. NUNCA versionar credencial.
 .env
 .env.*

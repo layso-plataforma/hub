@@ -87,6 +87,15 @@ Consequência: uma chamada direta à API, fora da UI, pode inserir linhas em `av
 
 Mitigação parcial viável: trigger `BEFORE INSERT` em `avaliacao_anexos` contando as fotos não-excluídas da avaliação (barato, no máximo 30 linhas, o índice `idx_avaliacao_anexos_avaliacao` ajuda) que recusa acima do limite. Cobre a tabela, não os objetos crus no Storage. Defesa completa contra flood, quota de bytes por tenant e rate-limit de upload, é escopo maior, no Storage, não numa tabela. Revisitar quando houver endurecimento de Storage/quota, ou se o flood virar problema real.
 
+## Infraestrutura e deploy
+
+### api/index.mjs commitado como artefato gerado (dívida temporária)
+A function serverless da Vercel (`apps/api/api/index.mjs`) é um bundle esbuild self-contained (core-docs inlinado, deps npm externas) COMMITADO no repositório, não gerado no build da Vercel. Foi a solução para dois problemas em sequência: o `@vercel/node` não empacotava a function, quebrando o import do core-docs (TS de workspace) em runtime, `ERR_MODULE_NOT_FOUND` (commit `f33e31d`); e a Vercel detecta functions a partir do source do repositório, então um `.mjs` gerado só no build e gitignored não era reconhecido como function roteável, "pattern doesn't match any Serverless Functions" (commit `400f361`). Comitar o bundle resolve os dois: a Vercel roteia a function em modo de trace, mantém pdfkit e docx externos e os inclui pelo trace de arquivos.
+
+Risco: dessincronia. Se `apps/api/src/app.ts` ou o `@layso/core-docs` mudarem e alguém commitar sem rodar `pnpm --filter api build:fn` antes, o `api/index.mjs` deployado fica velho, divergente do source. É um artefato gerado, versionado à mão, sem garantia de estar em dia.
+
+A avaliar antes da Fase 2: gerar o bundle em CI, não à mão. Opções: uma GitHub Action que roda `build:fn` e commita o `api/index.mjs` automaticamente a cada mudança em `apps/api/src` ou `packages/core-docs`; ou uma estratégia de empacotamento que a Vercel aceite sem artefato versionado (por exemplo Build Output API, com o esbuild no build gerando `.vercel/output/functions`, se der para incluir as deps externas corretamente). Enquanto isso, a disciplina é: rodar `build:fn` e recomitar o `api/index.mjs` sempre que o app ou o core-docs mudar.
+
 ## Notas de método (lições de verificação)
 
 ### Fórmula pura testada isolada não substitui teste do fluxo de UI
